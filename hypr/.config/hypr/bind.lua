@@ -19,11 +19,8 @@ hl.bind(
 -- Toggle do monitor mirror/extend
 hl.bind(mainMod .. " + ESCAPE", hl.dsp.exec_cmd("pgrep hyprlock && hyprctl dispatch dpms off"), { locked = true })
 hl.bind(mainMod .. " + S", hl.dsp.exec_cmd("pgrep hyprlock && systemctl suspend"), { locked = true })
--- Toggle do monitor mirror/extend (quando tela NÃO está travada)
-hl.bind(mainMod .. " + P", hl.dsp.exec_cmd("~/.config/hypr/scripts/toggle_display.sh"))
-
--- Poweroff/Reboot/Menu (quando tela ESTÁ travada com hyprlock)
-hl.bind(mainMod .. " + P", hl.dsp.exec_cmd("pgrep hyprlock && systemctl poweroff"), { locked = true })
+-- Toggle do monitor mirror/extend (desbloqueado) / Poweroff (bloqueado com hyprlock)
+hl.bind(mainMod .. " + P", hl.dsp.exec_cmd("pgrep hyprlock && systemctl poweroff || ~/.config/hypr/scripts/toggle_display.sh"), { locked = true })
 hl.bind(mainMod .. " + R", hl.dsp.exec_cmd("pgrep hyprlock && systemctl reboot || " .. menu), { locked = true })
 hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("hyprlock"))
 hl.bind(mainMod .. " + O", hl.dsp.exec_cmd("obsidian"))
@@ -31,8 +28,8 @@ hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager))
 hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mainMod .. " + H", hl.dsp.window.pseudo())
 hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit")) -- dwindle only
-hl.bind(mainMod .. "+ SHIFT + S", hl.dsp.exec_cmd("hyprshot -m window -o ~/Imagens/hyprshot/"))
-hl.bind("PRINT", hl.dsp.exec_cmd("hyprshot -m region -o ~/Imagens/hyprshot/"))
+hl.bind(mainMod .. " + SHIFT + S", hl.dsp.exec_cmd("~/.config/hypr/scripts/screenshot_window.sh"))
+hl.bind("Print", hl.dsp.exec_cmd("hyprshot -m region -o ~/Imagens/hyprshot/"))
 hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("sh -c 'spotify & sleep 3 && playerctl -p spotify play'"))
 
 -- Move focus with mainMod + arrow keys
@@ -65,6 +62,8 @@ end
 -- Example special workspace (scratchpad)
 -- hl.bind(mainMod .. " + S", hl.dsp.workspace.toggle_special("magic"))
 -- hl.bind(mainMod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special:magic" }))
+hl.bind(mainMod .. " + T", hl.dsp.workspace.toggle_special("mail"))
+hl.bind(mainMod .. " + SHIFT + T", hl.dsp.window.move({ workspace = "special:mail" }))
 
 -- Scroll through existing workspaces with mainMod + scroll
 hl.bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
@@ -106,3 +105,6 @@ hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("playerctl previous"), { locked = true 
 
 -- Calculator key (XF86Calculator) - opens qalculate-gtk
 hl.bind("XF86Calculator", hl.dsp.exec_cmd("qalculate-qt"))
+
+-- Power button (XF86PowerOff) - opens confirmation menu
+hl.bind("XF86PowerOff", hl.dsp.exec_cmd("~/.local/bin/power-confirm"))
