@@ -32,7 +32,7 @@ Item {
                 id: prevText
                 anchors.centerIn: parent
                 text: ""
-                font.family: "JetBrainsMono Nerd Font Propo"
+                font.family: "OpenMono Nerd"
                 font.pixelSize: 15
                 color: prevBtn.isHovered ? pywal.color1 : pywal.color5
                 
@@ -61,7 +61,7 @@ Item {
                 id: playText
                 anchors.centerIn: parent
                 text: players.statusIcon
-                font.family: "JetBrainsMono Nerd Font Propo"
+                font.family: "OpenMono Nerd"
                 font.pixelSize: 15
                 color: playBtn.isHovered ? pywal.color1 : pywal.color5
                 
@@ -90,7 +90,7 @@ Item {
                 id: nextText
                 anchors.centerIn: parent
                 text: ""
-                font.family: "JetBrainsMono Nerd Font Propo"
+                font.family: "OpenMono Nerd"
                 font.pixelSize: 15
                 color: nextBtn.isHovered ? pywal.color1 : pywal.color5
                 
@@ -119,7 +119,7 @@ Item {
                 id: switchText
                 anchors.centerIn: parent
                 text: ""
-                font.family: "JetBrainsMono Nerd Font Propo"
+                font.family: "OpenMono Nerd"
                 font.pixelSize: 15
                 color: switchBtn.isHovered ? pywal.color1 : pywal.color5
                 
@@ -157,7 +157,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 x: 6
                 text: players.formattedText
-                font.family: "JetBrainsMono Nerd Font Propo"
+                font.family: "OpenMono Nerd"
                 font.pixelSize: 15
                 color: textContainer.isHovered ? pywal.color1 : pywal.color5
                 

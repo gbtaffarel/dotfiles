@@ -29,7 +29,7 @@ Rectangle {
         Text {
             Layout.alignment: Qt.AlignHCenter
             text: Qt.formatDate(root.currentDate, "MMMM yyyy")
-            font.family: "JetBrainsMono Nerd Font Propo"
+            font.family: "OpenMono Nerd"
             font.pixelSize: 14
             font.bold: true
             color: "white"
@@ -46,7 +46,7 @@ Rectangle {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     text: modelData
-                    font.family: "JetBrainsMono Nerd Font Propo"
+                    font.family: "OpenMono Nerd"
                     font.pixelSize: 11
                     font.bold: true
                     color: pywal.color1
@@ -94,7 +94,7 @@ Rectangle {
                     Text {
                         anchors.centerIn: parent
                         text: dayCell.displayDay.toString()
-                        font.family: "JetBrainsMono Nerd Font Propo"
+                        font.family: "OpenMono Nerd"
                         font.pixelSize: 11
                         font.bold: dayCell.isToday
                         color: dayCell.isToday ? "#0a0a17" : (dayCell.isCurrentMonth ? "white" : Qt.rgba(1, 1, 1, 0.3))

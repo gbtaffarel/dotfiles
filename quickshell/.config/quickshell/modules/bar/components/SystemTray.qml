@@ -155,7 +155,7 @@ Rectangle {
                                 
                                 Text {
                                     text: trayItem.modelData.title || trayItem.modelData.id || "Menu"
-                                    font.family: "JetBrainsMono Nerd Font Propo"
+                                    font.family: "OpenMono Nerd"
                                     font.pixelSize: 12
                                     font.bold: true
                                     color: pywal.color1
@@ -218,7 +218,7 @@ Rectangle {
                                             Text {
                                                 visible: entryItem.modelData?.buttonType !== undefined && entryItem.modelData?.buttonType !== 0
                                                 text: entryItem.modelData?.checkState === Qt.Checked ? "✓" : " "
-                                                font.family: "JetBrainsMono Nerd Font Propo"
+                                                font.family: "OpenMono Nerd"
                                                 font.pixelSize: 12
                                                 font.bold: true
                                                 color: itemMouse.containsMouse ? pywal.color0 : pywal.color1
@@ -237,7 +237,7 @@ Rectangle {
                                             Text {
                                                 Layout.fillWidth: true
                                                 text: entryItem.cleanText
-                                                font.family: "JetBrainsMono Nerd Font Propo"
+                                                font.family: "OpenMono Nerd"
                                                 font.pixelSize: 13
                                                 font.bold: itemMouse.containsMouse
                                                 color: itemMouse.containsMouse && entryItem.isEnabled ? pywal.color0 : (entryItem.isEnabled ? "white" : Qt.rgba(1, 1, 1, 0.35))

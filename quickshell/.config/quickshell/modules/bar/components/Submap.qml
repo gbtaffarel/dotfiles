@@ -18,7 +18,7 @@ Rectangle {
         id: submapText
         anchors.centerIn: parent
         text: hypr.currentSubmap.toUpperCase()
-        font.family: "JetBrainsMono Nerd Font Propo"
+        font.family: "OpenMono Nerd"
         font.pixelSize: 14
         font.bold: true
         color: "black"

@@ -24,7 +24,7 @@ Item {
         id: clockText
         anchors.centerIn: parent
         text: time.format("hh:mm")
-        font.family: "JetBrainsMono Nerd Font Propo"
+        font.family: "OpenMono Nerd"
         font.pixelSize: 15
         color: clockMouse.containsMouse ? pywal.color1 : "white"
         
@@ -84,7 +84,7 @@ Item {
                     var raw = time.formatLocalized("dddd, d 'de' MMMM 'de' yyyy", Qt.locale("pt_BR"));
                     return raw ? (raw.charAt(0).toUpperCase() + raw.slice(1)) : "";
                 }
-                font.family: "JetBrainsMono Nerd Font Propo"
+                font.family: "OpenMono Nerd"
                 font.pixelSize: 13
                 color: "white"
             }

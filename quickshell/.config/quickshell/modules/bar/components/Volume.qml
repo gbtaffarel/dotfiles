@@ -49,7 +49,7 @@ Rectangle {
                 id: volText
                 anchors.centerIn: parent
                 text: audio.muted ? "" : (audio.percentage + "% " + audio.icon)
-                font.family: "JetBrainsMono Nerd Font Propo"
+                font.family: "OpenMono Nerd"
                 font.pixelSize: 15
                 color: "white"
             }

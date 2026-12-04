@@ -22,7 +22,7 @@ Rectangle {
         id: label
         anchors.centerIn: parent
         text: root.text
-        font.family: "JetBrainsMono Nerd Font Propo"
+        font.family: "OpenMono Nerd"
         font.pixelSize: 13
         color: "white"
         wrapMode: Text.NoWrap

@@ -23,7 +23,7 @@ Rectangle {
         id: memText
         anchors.centerIn: parent
         text: " " + sys.memPercentage + "%"
-        font.family: "JetBrainsMono Nerd Font Propo"
+        font.family: "OpenMono Nerd"
         font.pixelSize: 15
         color: "white"
     }

@@ -23,7 +23,7 @@ Rectangle {
         id: netText
         anchors.centerIn: parent
         text: net.icon
-        font.family: "JetBrainsMono Nerd Font Propo"
+        font.family: "OpenMono Nerd"
         font.pixelSize: 15
         color: "white"
     }

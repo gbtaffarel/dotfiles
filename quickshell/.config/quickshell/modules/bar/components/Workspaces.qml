@@ -88,7 +88,7 @@ Item {
                     id: wsText
                     anchors.centerIn: parent
                     text: wsButton.wsId.toString()
-                    font.family: "JetBrainsMono Nerd Font Propo"
+                    font.family: "OpenMono Nerd"
                     font.pixelSize: 15
                     font.bold: wsButton.isActive
                     color: wsButton.isUrgent ? "black" : (wsButton.isActive ? pywal.color0 : "white")

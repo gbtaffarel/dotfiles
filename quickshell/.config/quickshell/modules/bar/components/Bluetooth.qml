@@ -24,7 +24,7 @@ Rectangle {
         id: btText
         anchors.centerIn: parent
         text: bt.displayText
-        font.family: "JetBrainsMono Nerd Font Propo"
+        font.family: "OpenMono Nerd"
         font.pixelSize: 15
         color: "white"
     }

@@ -23,7 +23,7 @@ Rectangle {
         id: cpuText
         anchors.centerIn: parent
         text: " " + sys.cpuPercentage + "% | " + sys.cpuTemperature + "°C"
-        font.family: "JetBrainsMono Nerd Font Propo"
+        font.family: "OpenMono Nerd"
         font.pixelSize: 15
         color: "white"
     }

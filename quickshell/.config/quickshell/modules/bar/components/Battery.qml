@@ -37,7 +37,7 @@ Rectangle {
         id: batText
         anchors.centerIn: parent
         text: root.capacity + "% " + root.icon
-        font.family: "JetBrainsMono Nerd Font Propo"
+        font.family: "OpenMono Nerd"
         font.pixelSize: 15
         color: "white"
     }
