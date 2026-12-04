@@ -15,6 +15,7 @@ alias ir='linux-enable-ir-emitter run'
 alias obsidian-sync='/usr/bin/flock -w 1800 /tmp/rclone-bisync.lock /usr/sbin/rclone bisync --track-renames /home/gabriel/Documentos/ECP/ gdrive:ECP --exclude-from /home/gabriel/Documentos/ECP/.exclude.txt --log-file=/home/gabriel/rclone.log -v'
 alias search='yay -Ss | grep'
 alias code='antigravity-ide'
+alias zat='zathura --fork'
 
 # agiliza a compilação com pandoc para PDF
 pdoc() {

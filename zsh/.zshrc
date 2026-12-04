@@ -1,86 +1,158 @@
-if [[ -r "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh" ]]; then
-  source "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh"
+export COLORTERM=truecolor
+export SHELL=/usr/bin/zsh
+typeset -U path
+export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
+export LD_LIBRARY_PATH="$HOME/.local/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+
+# Histórico (persistente e compartilhado entre sessões, equivalente ao Bash)
+HISTFILE="$HOME/.zsh_history"
+HISTSIZE=10000
+SAVEHIST=10000
+setopt APPEND_HISTORY
+setopt SHARE_HISTORY
+setopt HIST_IGNORE_DUPS
+setopt HIST_IGNORE_ALL_DUPS
+setopt HIST_IGNORE_SPACE
+setopt HIST_REDUCE_BLANKS
+setopt INTERACTIVE_COMMENTS
+
+# Autocompletar interativo com cores e busca case-insensitive (equivalente ao menu do ble.sh)
+mkdir -p "${XDG_CACHE_HOME:-$HOME/.cache}/zsh"
+autoload -Uz compinit
+compinit -d "${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompdump-$ZSH_VERSION"
+
+zstyle ':completion:*' menu no
+zstyle ':completion:*:descriptions' format '[%d]'
+zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}' 'r:|[._-]=* r:|=*' 'l:|=* r:|=*'
+zstyle ':completion:*:git-(checkout|switch|merge|rebase|branch):*' sort false
+if command -v dircolors >/dev/null 2>&1; then
+	eval "$(dircolors -b)"
+	zstyle ':completion:*' list-colors "${(s.:.)LS_COLORS}"
 fi
 
-# Path to your Oh My Zsh installation.
-export ZSH="$HOME/.oh-my-zsh"
+# Previews do fzf-tab para diretórios e branches Git
+zstyle ':fzf-tab:complete:cd:*' fzf-preview 'exa -1 --icons --color=always $realpath'
+zstyle ':fzf-tab:complete:git-(checkout|switch|merge|rebase|branch):*' fzf-preview \
+	'git log --oneline --graph --date=short --color=always -n 15 $word 2>/dev/null || exa -1 --icons --color=always $realpath'
 
-# Theme selection
-ZSH_THEME="powerlevel10k/powerlevel10k"
+# Atalhos de teclado padrão Readline/Bash (/etc/inputrc) + busca no histórico com setas
+bindkey -e
 
-# Uncomment the following line to use case-sensitive completion.
-# CASE_SENSITIVE="true"
+autoload -Uz up-line-or-beginning-search down-line-or-beginning-search
+zle -N up-line-or-beginning-search
+zle -N down-line-or-beginning-search
 
-# Uncomment the following line to use hyphen-insensitive completion.
-# Case-sensitive completion must be off. _ and - will be interchangeable.
-# HYPHEN_INSENSITIVE="true"
+bindkey '^H'      backward-kill-word
+bindkey '\e[3;5~' kill-word
+bindkey '\e[1;5C' forward-word
+bindkey '\e[1;5D' backward-word
+bindkey '\e[5C'   forward-word
+bindkey '\e[5D'   backward-word
+bindkey '\e[1~'   beginning-of-line
+bindkey '\e[4~'   end-of-line
+bindkey '\e[H'    beginning-of-line
+bindkey '\e[F'    end-of-line
+bindkey '\eOH'    beginning-of-line
+bindkey '\eOF'    end-of-line
+bindkey '\e[3~'   delete-char
+bindkey '\e[A'    up-line-or-beginning-search
+bindkey '\e[B'    down-line-or-beginning-search
+bindkey '\eOA'    up-line-or-beginning-search
+bindkey '\eOB'    down-line-or-beginning-search
 
-# Uncomment one of the following lines to change the auto-update behavior
-# zstyle ':omz:update' mode disabled  # disable automatic updates
- zstyle ':omz:update' mode auto      # update automatically without asking
-# zstyle ':omz:update' mode reminder  # just remind me to update when it's time
+zmodload zsh/terminfo 2>/dev/null
+[[ -n "${terminfo[khome]}" ]] && bindkey -- "${terminfo[khome]}" beginning-of-line
+[[ -n "${terminfo[kend]}" ]]  && bindkey -- "${terminfo[kend]}"  end-of-line
+[[ -n "${terminfo[kich1]}" ]] && bindkey -- "${terminfo[kich1]}" overwrite-mode
+[[ -n "${terminfo[kbs]}" ]]   && bindkey -- "${terminfo[kbs]}"   backward-delete-char
+[[ -n "${terminfo[kdch1]}" ]] && bindkey -- "${terminfo[kdch1]}" delete-char
+[[ -n "${terminfo[kcuu1]}" ]] && bindkey -- "${terminfo[kcuu1]}" up-line-or-beginning-search
+[[ -n "${terminfo[kcud1]}" ]] && bindkey -- "${terminfo[kcud1]}" down-line-or-beginning-search
+[[ -n "${terminfo[kcub1]}" ]] && bindkey -- "${terminfo[kcub1]}" backward-char
+[[ -n "${terminfo[kcuf1]}" ]] && bindkey -- "${terminfo[kcuf1]}" forward-char
+[[ -n "${terminfo[kpp]}" ]]   && bindkey -- "${terminfo[kpp]}"   beginning-of-buffer-or-history
+[[ -n "${terminfo[knp]}" ]]   && bindkey -- "${terminfo[knp]}"   end-of-buffer-or-history
+[[ -n "${terminfo[kcbt]}" ]]  && bindkey -- "${terminfo[kcbt]}"  reverse-menu-complete
 
-# Uncomment the following line to change how often to auto-update (in days).
- zstyle ':omz:update' frequency 13
+# Título da janela do terminal (mesmo padrão de /etc/bash.bashrc)
+autoload -Uz add-zsh-hook
+_set_terminal_title() {
+	case "$TERM" in
+		Eterm*|alacritty*|aterm*|foot*|gnome*|kitty*|konsole*|kterm*|putty*|rxvt*|tmux*|xterm*)
+			print -Pn "\e]0;%n@%m:%~\a"
+			;;
+	esac
+}
+add-zsh-hook precmd _set_terminal_title
 
-# Uncomment the following line if pasting URLs and other text is messed up.
-# DISABLE_MAGIC_FUNCTIONS="true"
+# Aliases (espelhados do ~/.bashrc)
+alias ls='exa --icons --group-directories-first'
+alias ll='ls -l'
+alias la='ls -a'
+alias lla='ls -la'
+alias ..='cd ..'
+alias ...='cd ../..'
+alias ....='cd ../../..'
+alias grep='grep --color=auto'
+alias bye='shutdown -P now'
+alias py='venv/bin/python3.14'
+alias ir='linux-enable-ir-emitter run'
+alias obsidian-sync='/usr/bin/flock -w 1800 /tmp/rclone-bisync.lock /usr/sbin/rclone bisync --track-renames /home/gabriel/Documentos/ECP/ gdrive:ECP --exclude-from /home/gabriel/Documentos/ECP/.exclude.txt --log-file=/home/gabriel/rclone.log -v'
+alias search='yay -Ss | grep'
+alias code='antigravity-ide'
+alias zat='zathura --fork'
+alias ff='fastfetch'
 
-# Uncomment the following line to disable colors in ls.
-# DISABLE_LS_COLORS="true"
+# agiliza a compilação com pandoc para PDF
+pdoc() {
+	# Pega o nome do arquivo, tira a extensão .md e adiciona .pdf
+	local output="${1%.md}.pdf"
+	pandoc "$1" -o "$output" && zathura "$output" &
+}
+ppdoc() {
+	local output="${1%.md}.pdf"
+	pandoc "$1" -t beamer -o "$output" &
+	zathura "$output" &
+}
 
-# Uncomment the following line to disable auto-setting terminal title.
-# DISABLE_AUTO_TITLE="true"
+# Compilar, rodar no RARS e despejar todos os registradores em decimal
+rars_run() {
+	if [ -z "$1" ]; then
+		echo "Erro: Forneça um arquivo .asm. Exemplo: rars_run parametros.asm"
+		return 1
+	fi
 
-# Uncomment the following line to enable command auto-correction.
- ENABLE_CORRECTION="true"
+	local rars_path="$HOME/Documentos/rars/rars.jar"
 
-# Uncomment the following line to display red dots whilst waiting for completion.
- COMPLETION_WAITING_DOTS="true"
+	if [ ! -f "$rars_path" ]; then
+		echo "Erro: rars.jar não encontrado em $rars_path"
+		return 1
+	fi
 
-# Time format for the history command output
- HIST_STAMPS="dd.mm.yyyy"
+	# nc: modo headless | dec: força exibição em decimal
+	# Listamos todos os 32 registradores inteiros para o dump final
+	java -jar "$rars_path" nc dec "$1" \
+		zero ra sp gp tp t0 t1 t2 s0 s1 a0 a1 a2 a3 a4 a5 a6 a7 s2 s3 s4 s5 s6 s7 s8 s9 s10 s11 t3 t4 t5 t6
+}
 
-# Would you like to use another custom folder than $ZSH/custom?
-# ZSH_CUSTOM=/path/to/new-custom-folder
+tablet() {
+  adb connect <100.116.192.25>:"$1" && scrcpy -s <100.116.192.25>:"$1"
+}
 
-# Plugins configuration
-plugins=(git zsh-autosuggestions zsh-syntax-highlighting git)
+# Completion do Dart CLI (se existir)
+[[ -f "$HOME/.config/.dart-cli-completion/zsh-config.zsh" ]] && . "$HOME/.config/.dart-cli-completion/zsh-config.zsh"
 
-source $ZSH/oh-my-zsh.sh
-
-# User configuration
-
-# export MANPATH="/usr/local/man:$MANPATH"
-
-# You may need to manually set your language environment
-# export LANG=en_US.UTF-8
-
-# Preferred editor for local and remote sessions
-if [[ -n $SSH_CONNECTION ]]; then
-  export EDITOR='vim'
-else
-  export EDITOR='nvim'
-fi
-
-# Compilation flags
-# export ARCHFLAGS="-arch $(uname -m)"
-
-# Aliases
-# alias clear="clear; myfetch -i G -f -c 16 -C '  '"
-alias lsd="eza --icons"
-
-# To customize prompt, run `p10k configure` or edit ~/.p10k.zsh.
-[[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
+# Ferramentas, prompt Starship e cores Pywal
+command -v fzf >/dev/null 2>&1 && source <(fzf --zsh)
 eval "$(zoxide init zsh)"
-typeset -g POWERLEVEL9K_INSTANT_PROMPT=quiet
-export PATH="$HOME/.local/bin:$PATH"
+[[ "$TERM" != "dumb" ]] && eval "$(starship init zsh)"
+[[ -t 1 && -r ~/.cache/wal/sequences ]] && (cat ~/.cache/wal/sequences &)
 
-## [Completion]
-## Completion scripts setup. Remove the following line to uninstall
-[[ -f /home/gabriel/.config/.dart-cli-completion/zsh-config.zsh ]] && . /home/gabriel/.config/.dart-cli-completion/zsh-config.zsh || true
-## [/Completion]
-
-myfetch -i G -f -c 16 -C "  "
-
-eval "$(starship init zsh)"
+# Plugins (fzf-tab antes de autosuggestions e syntax-highlighting)
+[[ -f /usr/share/zsh/plugins/fzf-tab/fzf-tab.plugin.zsh ]] && \
+	source /usr/share/zsh/plugins/fzf-tab/fzf-tab.plugin.zsh
+ZSH_AUTOSUGGEST_STRATEGY=(history completion)
+[[ -f /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh ]] && \
+	source /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh
+[[ -f /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh ]] && \
+	source /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
