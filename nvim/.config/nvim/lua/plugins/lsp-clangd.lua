@@ -12,7 +12,7 @@ return {
             "--completion-style=detailed",
             "--function-arg-placeholders",
             "--fallback-style=llvm",
-            "--query-driver=**/.platformio/packages/**/n/*g++*,**/.platformio/packages/**/bin/*gcc*",
+            "--query-driver=**/.platformio/packages/**/bin/*g++*,**/.platformio/packages/**/bin/*gcc*",
           },
         },
       },

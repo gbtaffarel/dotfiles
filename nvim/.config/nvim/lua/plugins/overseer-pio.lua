@@ -8,156 +8,68 @@ return {
     local overseer = require("overseer")
     overseer.setup(opts)
 
-    local templates = {
-      -- Build do projeto (pio run)
-      {
-        name = "PIO Build",
-        builder = function(params)
-          return {
-            cmd = { "pio", "run", "-e", params.env },
-            components = { "default" },
-          }
-        end,
-        params = {
-          env = {
-            type = "list",
-            choices = { "esp32", "esp8266", "uno", "nano", "d1_mini" },
-            default = "esp32",
-            desc = "Environment do platformio.ini",
-          },
-        },
-        condition = {
-          callback = function()
-            return vim.fn.filereadable(vim.fn.getcwd() .. "/platformio.ini") == 1
-          end,
-        },
-      },
-      -- Upload (pio run -t upload)
-      {
-        name = "PIO Upload",
-        builder = function(params)
-          return {
-            cmd = { "pio", "run", "-e", params.env, "-t", "upload" },
-            components = { "default" },
-          }
-        end,
-        params = {
-          env = {
-            type = "list",
-            choices = { "esp32", "esp8266", "uno", "nano", "d1_mini" },
-            default = "esp32",
-            desc = "Environment do platformio.ini",
-          },
-        },
-        condition = {
-          callback = function()
-            return vim.fn.filereadable(vim.fn.getcwd() .. "/platformio.ini") == 1
-          end,
-        },
-      },
-      -- Monitor Serial (pio device monitor)
+    local function pio_cmd(subcmd, env, extra)
+      local cmd = { "pio" }
+      for _, arg in ipairs(subcmd) do
+        table.insert(cmd, arg)
+      end
+      if env and env ~= "" then
+        table.insert(cmd, "-e")
+        table.insert(cmd, env)
+      end
+      if extra then
+        for _, arg in ipairs(extra) do
+          table.insert(cmd, arg)
+        end
+      end
+      return cmd
+    end
+
+    local pio_specs = {
+      { name = "PIO Build", subcmd = { "run" } },
+      { name = "PIO Upload", subcmd = { "run" }, extra = { "-t", "upload" } },
       {
         name = "PIO Monitor",
-        builder = function(params)
-          return {
-            cmd = { "pio", "device", "monitor", "-e", params.env },
-            components = {
-              "default",
-              { "on_output_quickfix", open = false },
-            },
-          }
-        end,
-        params = {
-          env = {
-            type = "list",
-            choices = { "esp32", "esp8266", "uno", "nano", "d1_mini" },
-            default = "esp32",
-            desc = "Environment do platformio.ini",
-          },
-        },
-        condition = {
-          callback = function()
-            return vim.fn.filereadable(vim.fn.getcwd() .. "/platformio.ini") == 1
-          end,
-        },
+        subcmd = { "device", "monitor" },
+        components = { "default", { "on_output_quickfix", open = false } },
       },
-      -- Clean (pio run -t clean)
-      {
-        name = "PIO Clean",
-        builder = function(params)
-          return {
-            cmd = { "pio", "run", "-e", params.env, "-t", "clean" },
-            components = { "default" },
-          }
-        end,
-        params = {
-          env = {
-            type = "list",
-            choices = { "esp32", "esp8266", "uno", "nano", "d1_mini" },
-            default = "esp32",
-            desc = "Environment do platformio.ini",
-          },
-        },
-        condition = {
-          callback = function()
-            return vim.fn.filereadable(vim.fn.getcwd() .. "/platformio.ini") == 1
-          end,
-        },
-      },
-      -- Build + Upload (sequencial)
+      { name = "PIO Clean", subcmd = { "run" }, extra = { "-t", "clean" } },
       {
         name = "PIO Build & Upload",
-        builder = function(params)
-          return {
-            cmd = { "pio", "run", "-e", params.env },
-            components = {
-              { "on_complete_dispose", statuses = { "SUCCESS" } },
-              "default",
-            },
-          }
-        end,
-        params = {
-          env = {
-            type = "list",
-            choices = { "esp32", "esp8266", "uno", "nano", "d1_mini" },
-            default = "esp32",
-            desc = "Environment do platformio.ini",
-          },
-        },
-        condition = {
-          callback = function()
-            return vim.fn.filereadable(vim.fn.getcwd() .. "/platformio.ini") == 1
-          end,
+        subcmd = { "run" },
+        extra = { "-t", "upload" },
+        components = {
+          { "on_complete_dispose", statuses = { "SUCCESS" } },
+          "default",
         },
       },
-      -- CompileDB generation (pio run -t compiledb)
-      {
-        name = "PIO CompileDB",
-        builder = function(params)
-          return {
-            cmd = { "pio", "run", "-e", params.env, "-t", "compiledb" },
-            components = { "default" },
-          }
-        end,
-        params = {
-          env = {
-            type = "list",
-            choices = { "esp32", "esp8266", "uno", "nano", "d1_mini" },
-            default = "esp32",
-            desc = "Environment do platformio.ini",
-          },
-        },
-        condition = {
-          callback = function()
-            return vim.fn.filereadable(vim.fn.getcwd() .. "/platformio.ini") == 1
-          end,
-        },
-      },
+      { name = "PIO CompileDB", subcmd = { "run" }, extra = { "-t", "compiledb" } },
     }
 
     -- Adiciona templates ao overseer
-    for _, tmpl in ipairs(templates) do
-      overseer.register_template(tmpl)
+    for _, spec in ipairs(pio_specs) do
+      overseer.register_template({
+        name = spec.name,
+        builder = function(params)
+          return {
+            cmd = pio_cmd(spec.subcmd, params.env, spec.extra),
+            components = vim.deepcopy(spec.components or { "default" }),
+          }
+        end,
+        params = {
+          env = {
+            type = "string",
+            default = "",
+            optional = true,
+            desc = "Environment do platformio.ini (vazio = default_envs)",
+          },
+        },
+        condition = {
+          callback = function()
+            return vim.fn.filereadable(vim.fn.getcwd() .. "/platformio.ini") == 1
+          end,
+        },
+      })
     end
 
     -- ============================================================

@@ -19,7 +19,9 @@ map("n", "<leader>pb", function()
   local ok, overseer = pcall(require, "overseer")
   if ok then
     overseer.run_template({ name = "PIO Build" }, function(task)
-      if task then overseer.open({ enter = false }) end
+      if task then
+        overseer.open({ enter = false })
+      end
     end)
   else
     vim.notify("Overseer não carregado", vim.log.levels.WARN)
@@ -31,7 +33,9 @@ map("n", "<leader>pu", function()
   local ok, overseer = pcall(require, "overseer")
   if ok then
     overseer.run_template({ name = "PIO Upload" }, function(task)
-      if task then overseer.open({ enter = false }) end
+      if task then
+        overseer.open({ enter = false })
+      end
     end)
   else
     vim.notify("Overseer não carregado", vim.log.levels.WARN)
@@ -43,7 +47,9 @@ map("n", "<leader>pm", function()
   local ok, overseer = pcall(require, "overseer")
   if ok then
     overseer.run_template({ name = "PIO Monitor" }, function(task)
-      if task then overseer.open({ enter = true }) end
+      if task then
+        overseer.open({ enter = true })
+      end
     end)
   else
     vim.notify("Overseer não carregado", vim.log.levels.WARN)
@@ -55,7 +61,9 @@ map("n", "<leader>pU", function()
   local ok, overseer = pcall(require, "overseer")
   if ok then
     overseer.run_template({ name = "PIO Build & Upload" }, function(task)
-      if task then overseer.open({ enter = false }) end
+      if task then
+        overseer.open({ enter = false })
+      end
     end)
   else
     vim.notify("Overseer não carregado", vim.log.levels.WARN)
@@ -67,7 +75,9 @@ map("n", "<leader>pC", function()
   local ok, overseer = pcall(require, "overseer")
   if ok then
     overseer.run_template({ name = "PIO Clean" }, function(task)
-      if task then overseer.open({ enter = false }) end
+      if task then
+        overseer.open({ enter = false })
+      end
     end)
   else
     vim.notify("Overseer não carregado", vim.log.levels.WARN)
@@ -82,7 +92,9 @@ map("n", "<leader>pG", function()
   local ok, overseer = pcall(require, "overseer")
   if ok then
     overseer.run_template({ name = "PIO CompileDB" }, function(task)
-      if task then overseer.open({ enter = false }) end
+      if task then
+        overseer.open({ enter = false })
+      end
     end)
   else
     vim.notify("Overseer não carregado", vim.log.levels.WARN)
@@ -99,7 +111,9 @@ map("n", "<leader>hi", function()
   local ok, overseer = pcall(require, "overseer")
   if ok then
     overseer.run_template({ name = "HDL IVerilog Run" }, function(task)
-      if task then overseer.open({ enter = false }) end
+      if task then
+        overseer.open({ enter = false })
+      end
     end)
   else
     vim.notify("Overseer não carregado", vim.log.levels.WARN)
@@ -111,7 +125,9 @@ map("n", "<leader>hI", function()
   local ok, overseer = pcall(require, "overseer")
   if ok then
     overseer.run_template({ name = "HDL IVerilog Exec" }, function(task)
-      if task then overseer.open({ enter = true }) end
+      if task then
+        overseer.open({ enter = true })
+      end
     end)
   else
     vim.notify("Overseer não carregado", vim.log.levels.WARN)
@@ -123,7 +139,9 @@ map("n", "<leader>hl", function()
   local ok, overseer = pcall(require, "overseer")
   if ok then
     overseer.run_template({ name = "HDL Verilator Lint" }, function(task)
-      if task then overseer.open({ enter = false }) end
+      if task then
+        overseer.open({ enter = false })
+      end
     end)
   else
     vim.notify("Overseer não carregado", vim.log.levels.WARN)
@@ -135,7 +153,9 @@ map("n", "<leader>hg", function()
   local ok, overseer = pcall(require, "overseer")
   if ok then
     overseer.run_template({ name = "HDL GHDL Run" }, function(task)
-      if task then overseer.open({ enter = true }) end
+      if task then
+        overseer.open({ enter = true })
+      end
     end)
   else
     vim.notify("Overseer não carregado", vim.log.levels.WARN)
@@ -147,7 +167,9 @@ map("n", "<leader>hq", function()
   local ok, overseer = pcall(require, "overseer")
   if ok then
     overseer.run_template({ name = "HDL QuestaSim Run" }, function(task)
-      if task then overseer.open({ enter = true }) end
+      if task then
+        overseer.open({ enter = true })
+      end
     end)
   else
     vim.notify("Overseer não carregado", vim.log.levels.WARN)
@@ -159,7 +181,9 @@ map("n", "<leader>hu", function()
   local ok, overseer = pcall(require, "overseer")
   if ok then
     overseer.run_template({ name = "HDL UVM Run (VCS)" }, function(task)
-      if task then overseer.open({ enter = true }) end
+      if task then
+        overseer.open({ enter = true })
+      end
     end)
   else
     vim.notify("Overseer não carregado", vim.log.levels.WARN)
@@ -201,7 +225,15 @@ map("n", "<leader>cc", function()
     -- VHDL: analisa e simula com ghdl (se disponível)
     if vim.fn.executable("ghdl") == 1 then
       local entity = vim.fn.expand("%:t:r")
-      vim.cmd("term ghdl -a --std=08 " .. file .. " && ghdl -e --std=08 " .. entity .. " && ghdl -r --std=08 " .. entity .. " --stop-time=1000ns")
+      vim.cmd(
+        "term ghdl -a --std=08 "
+          .. file
+          .. " && ghdl -e --std=08 "
+          .. entity
+          .. " && ghdl -r --std=08 "
+          .. entity
+          .. " --stop-time=1000ns"
+      )
     else
       vim.notify("GHDL não instalado. Instale: yay -S ghdl-llvm-git", vim.log.levels.WARN)
     end
@@ -220,7 +252,9 @@ map("n", "<leader>hs", function()
   local ok, overseer = pcall(require, "overseer")
   if ok then
     overseer.run_template({ name = "HDL Icarus Compile & Simulate" }, function(task)
-      if task then overseer.open({ enter = false }) end
+      if task then
+        overseer.open({ enter = false })
+      end
     end)
   else
     vim.notify("Overseer não carregado", vim.log.levels.WARN)
@@ -232,7 +266,9 @@ map("n", "<leader>hc", function()
   local ok, overseer = pcall(require, "overseer")
   if ok then
     overseer.run_template({ name = "HDL Icarus Compile" }, function(task)
-      if task then overseer.open({ enter = false }) end
+      if task then
+        overseer.open({ enter = false })
+      end
     end)
   else
     vim.notify("Overseer não carregado", vim.log.levels.WARN)
@@ -244,7 +280,9 @@ map("n", "<leader>hl", function()
   local ok, overseer = pcall(require, "overseer")
   if ok then
     overseer.run_template({ name = "HDL Verilator Lint" }, function(task)
-      if task then overseer.open({ enter = false }) end
+      if task then
+        overseer.open({ enter = false })
+      end
     end)
   else
     vim.notify("Overseer não carregado", vim.log.levels.WARN)
@@ -256,7 +294,9 @@ map("n", "<leader>hv", function()
   local ok, overseer = pcall(require, "overseer")
   if ok then
     overseer.run_template({ name = "HDL Verilator Simulate" }, function(task)
-      if task then overseer.open({ enter = false }) end
+      if task then
+        overseer.open({ enter = false })
+      end
     end)
   else
     vim.notify("Overseer não carregado", vim.log.levels.WARN)
@@ -268,7 +308,9 @@ map("n", "<leader>hg", function()
   local ok, overseer = pcall(require, "overseer")
   if ok then
     overseer.run_template({ name = "HDL GHDL Simulate" }, function(task)
-      if task then overseer.open({ enter = false }) end
+      if task then
+        overseer.open({ enter = false })
+      end
     end)
   else
     vim.notify("Overseer não carregado", vim.log.levels.WARN)
