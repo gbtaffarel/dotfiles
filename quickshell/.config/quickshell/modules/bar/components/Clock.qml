@@ -1,74 +1,93 @@
 import QtQuick 6.10
-import QtQuick.Layouts 6.10
-import qs.services
-import "../../../components/effects"
+import Quickshell
+import Quickshell.Wayland
+import Quickshell.Io
+import "../../../services" as QsServices
 
 Item {
     id: root
     
-    implicitWidth: clockRow.implicitWidth
-    implicitHeight: clockRow.implicitHeight
+    property var barWindow: null
     
-    Row {
-        id: clockRow
+    readonly property var pywal: QsServices.Pywal
+    readonly property var time: QsServices.Time
+    
+    implicitWidth: clockText.implicitWidth + 12
+    implicitHeight: 28
+    
+    Process {
+        id: openCalendarProc
+        command: ["zen-browser", "https://calendar.google.com"]
+    }
+    
+    Text {
+        id: clockText
         anchors.centerIn: parent
-        spacing: 8
+        text: time.format("hh:mm")
+        font.family: "OpenMono Nerd"
+        font.pixelSize: 15
+        color: clockMouse.containsMouse ? pywal.color1 : "white"
         
-        // Compact time display
-        Row {
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 1
-            
-            // Hours
-            Text {
-                id: hoursText
-                text: Time.format("hh")
-                color: Pywal.foreground
-                font.pixelSize: 12
-                font.weight: Font.Bold
-                font.family: "Inter"
-                font.letterSpacing: 0.3
-            }
-            
-            // Animated colon separator
-            Text {
-                id: colonSeparator
-                text: ":"
-                color: Pywal.primary
-                font.pixelSize: 12
-                font.weight: Font.Bold
-                font.family: "Inter"
-                
-                // Subtle pulse animation
-                SequentialAnimation on opacity {
-                    running: true
-                    loops: Animation.Infinite
-                    
-                    NumberAnimation { to: 0.4; duration: 800; easing.type: Easing.InOutSine }
-                    NumberAnimation { to: 1.0; duration: 800; easing.type: Easing.InOutSine }
-                }
-            }
-            
-            // Minutes
-            Text {
-                id: minutesText
-                text: Time.format("mm")
-                color: Pywal.foreground
-                font.pixelSize: 12
-                font.weight: Font.Bold
-                font.family: "Inter"
-                font.letterSpacing: 0.3
-            }
+        Behavior on color {
+            ColorAnimation { duration: 150 }
+        }
+    }
+    
+    MouseArea {
+        id: clockMouse
+        anchors.fill: parent
+        cursorShape: Qt.PointingHandCursor
+        hoverEnabled: true
+        
+        onClicked: {
+            openCalendarProc.running = true;
+        }
+    }
+    
+    // Date tooltip window on hover (centered below the clock)
+    PanelWindow {
+        id: datePopup
+        screen: root.barWindow ? root.barWindow.screen : Quickshell.screens[0]
+        
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.namespace: "quickshell-clock-tooltip"
+        WlrLayershell.exclusionMode: ExclusionMode.Ignore
+        
+        anchors {
+            top: true
         }
         
-        // Compact date
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            text: Time.format("ddd d")
-            color: Qt.rgba(Pywal.foreground.r, Pywal.foreground.g, Pywal.foreground.b, 0.6)
-            font.pixelSize: 10
-            font.weight: Font.Medium
-            font.family: "Inter"
+        margins {
+            top: 37
+        }
+        
+        color: "transparent"
+        implicitWidth: tooltipCard.implicitWidth
+        implicitHeight: tooltipCard.implicitHeight
+        visible: clockMouse.containsMouse
+        
+        Rectangle {
+            id: tooltipCard
+            implicitWidth: label.implicitWidth + 24
+            implicitHeight: label.implicitHeight + 14
+            width: implicitWidth
+            height: implicitHeight
+            radius: 6
+            color: Qt.rgba(pywal.color8.r, pywal.color8.g, pywal.color8.b, 0.95)
+            border.width: 1
+            border.color: Qt.rgba(1, 1, 1, 0.15)
+            
+            Text {
+                id: label
+                anchors.centerIn: parent
+                text: {
+                    var raw = time.formatLocalized("dddd, d 'de' MMMM 'de' yyyy", Qt.locale("pt_BR"));
+                    return raw ? (raw.charAt(0).toUpperCase() + raw.slice(1)) : "";
+                }
+                font.family: "OpenMono Nerd"
+                font.pixelSize: 13
+                color: "white"
+            }
         }
     }
 }
