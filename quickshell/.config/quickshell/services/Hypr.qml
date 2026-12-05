@@ -2,7 +2,6 @@ pragma Singleton
 
 import Quickshell
 import Quickshell.Hyprland
-import Quickshell.Io
 import QtQuick 6.10
 
 Singleton {
@@ -17,10 +16,6 @@ Singleton {
     readonly property var focusedMonitor: Hyprland.focusedMonitor
     readonly property int activeWsId: focusedWorkspace?.id ?? 1
     property string currentSubmap: ""
-
-    Process {
-        id: execDispatchProc
-    }
 
     function dispatch(request: string): void {
         Hyprland.dispatch(request);
@@ -50,20 +45,22 @@ Singleton {
     // Get occupied workspaces (workspaces with windows)
     function getOccupiedWorkspaces(): var {
         const occupied = {};
-        for (const ws of workspaces.values) {
-            occupied[ws.id] = (ws.lastIpcObject?.windows ?? 0) > 0;
+        const list = workspaces?.values ?? [];
+        for (let i = 0; i < list.length; i++) {
+            const ws = list[i];
+            if (ws) {
+                occupied[ws.id] = (ws.lastIpcObject?.windows ?? 0) > 0;
+            }
         }
         return occupied;
     }
 
-    // Refresh timer to ensure updates when events are missed
+    // Low-frequency safety net only (events below drive instant updates)
     Timer {
-        interval: 500
+        interval: 10000
         running: true
         repeat: true
-        onTriggered: {
-            Hyprland.refreshWorkspaces();
-        }
+        onTriggered: Hyprland.refreshWorkspaces()
     }
 
     Connections {
@@ -79,11 +76,10 @@ Singleton {
             if (n.endsWith("v2"))
                 return;
 
-            // More aggressive refresh for workspace changes
             if (["workspace", "moveworkspace", "activespecial", "focusedmon", "activewindow"].includes(n)) {
                 Hyprland.refreshWorkspaces();
                 Hyprland.refreshMonitors();
-            } else if (["openwindow", "closewindow", "movewindow"].includes(n)) {
+            } else if (["openwindow", "closewindow", "movewindow", "urgent"].includes(n)) {
                 Hyprland.refreshToplevels();
                 Hyprland.refreshWorkspaces();
             } else if (n.includes("workspace")) {

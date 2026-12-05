@@ -8,7 +8,7 @@ import QtQuick 6.10
 Singleton {
     id: root
     
-    // Bind PipeWire nodes with PwObjectTracker so they are not unbound
+    // Bind PipeWire nodes with PwObjectTracker so they stay reactive
     PwObjectTracker {
         objects: [
             Pipewire.defaultAudioSink,
@@ -36,7 +36,7 @@ Singleton {
     readonly property int percentage: Math.round(volume * 100)
     readonly property string icon: muted ? "" : (percentage < 50 ? "" : "")
     
-    // Background processes for wpctl operations
+    // Fallback wpctl processes (only used when native PipeWire node is not ready)
     Process {
         id: setVolProc
     }
@@ -51,7 +51,6 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: {
                 const out = text.trim();
-                // Format: "Volume: 0.85" or "Volume: 0.85 [MUTED]"
                 if (out.startsWith("Volume:")) {
                     const parts = out.split(/\s+/);
                     if (parts.length >= 2) {
@@ -66,15 +65,13 @@ Singleton {
         }
     }
     
+    // Only poll via wpctl as a fallback when PipeWire native sink is not ready
     Timer {
-        interval: 1000
-        running: true
+        interval: 2000
+        running: !root.sinkReady
         repeat: true
+        triggeredOnStart: true
         onTriggered: syncVolProc.running = true
-    }
-    
-    Component.onCompleted: {
-        syncVolProc.running = true;
     }
     
     function setVolume(newVolume: real): void {
@@ -85,9 +82,9 @@ Singleton {
         if (sinkReady && sink.audio) {
             sink.audio.muted = false;
             sink.audio.volume = clamped;
+        } else {
+            setVolProc.exec(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", clamped.toFixed(2)]);
         }
-        
-        setVolProc.exec(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", clamped.toFixed(2)]);
     }
     
     function toggleMute(): void {
@@ -95,9 +92,9 @@ Singleton {
         
         if (sinkReady && sink.audio) {
             sink.audio.muted = !sink.audio.muted;
+        } else {
+            setMuteProc.exec(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"]);
         }
-        
-        setMuteProc.exec(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"]);
     }
     
     function increaseVolume(): void {

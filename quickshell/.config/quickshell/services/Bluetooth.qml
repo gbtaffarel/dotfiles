@@ -1,19 +1,38 @@
 pragma Singleton
 
 import Quickshell
-import Quickshell.Io
+import Quickshell.Bluetooth
 import QtQuick 6.10
 
 Singleton {
     id: root
-    
-    property bool powered: false
-    property bool connected: false
-    property int numConnections: 0
-    property string controllerAlias: "archlinux"
-    property string controllerAddress: ""
-    property var connectedDevices: []
-    
+
+    readonly property var adapter: Bluetooth.defaultAdapter
+    readonly property bool powered: adapter?.enabled ?? false
+    readonly property string controllerAlias: adapter?.name || "Bluetooth"
+    readonly property string controllerAddress: adapter?.adapterId ?? ""
+
+    readonly property var connectedDevices: {
+        if (!powered) return [];
+        const list = Bluetooth.devices?.values ?? [];
+        const devs = [];
+        for (let i = 0; i < list.length; i++) {
+            const d = list[i];
+            if (d && d.connected) {
+                devs.push({
+                    alias: d.name || d.deviceName || d.address || "Dispositivo",
+                    address: d.address ?? "",
+                    batteryAvailable: d.batteryAvailable ?? false,
+                    battery: d.batteryAvailable ? Math.round((d.battery ?? 0) * 100) : -1
+                });
+            }
+        }
+        return devs;
+    }
+
+    readonly property int numConnections: connectedDevices.length
+    readonly property bool connected: numConnections > 0
+
     readonly property string displayText: {
         if (!powered) return "";
         if (connected && numConnections > 0) {
@@ -23,88 +42,23 @@ Singleton {
     }
 
     readonly property string tooltipText: {
-        let text = controllerAlias + (controllerAddress ? "\t" + controllerAddress : "");
+        let text = controllerAlias;
         if (connected && connectedDevices.length > 0) {
-            text += "\n\n";
+            text += "\n";
             for (let i = 0; i < connectedDevices.length; i++) {
                 const dev = connectedDevices[i];
-                text += (i > 0 ? "\n" : "") + dev.alias + "\t" + dev.address;
+                const batStr = dev.batteryAvailable && dev.battery >= 0 ? ` (${dev.battery}%)` : "";
+                text += "\n• " + dev.alias + batStr;
             }
+        } else {
+            text += "\nNenhum dispositivo conectado";
         }
         return text;
     }
-    
-    // Check status periodically
-    Timer {
-        interval: 3000
-        running: true
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: {
-            statusProc.running = true;
-            if (root.powered) {
-                connectedProc.running = true;
-            }
-        }
-    }
-    
-    Process {
-        id: statusProc
-        command: ["bluetoothctl", "show"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                root.powered = text.includes("Powered: yes");
-                const aliasMatch = text.match(/Alias: (.*)/);
-                if (aliasMatch) root.controllerAlias = aliasMatch[1].trim();
-                const addrMatch = text.match(/Controller ([0-9A-Fa-f:]{17})/);
-                if (addrMatch) root.controllerAddress = addrMatch[1].trim();
-            }
-        }
-    }
-    
-    onPoweredChanged: {
-        if (powered) {
-            connectedProc.running = true;
-        } else {
-            connected = false;
-            numConnections = 0;
-            connectedDevices = [];
-        }
-    }
-    
-    Process {
-        id: connectedProc
-        command: ["bluetoothctl", "devices", "Connected"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const lines = text.trim().split("\n").filter(l => l.trim().length > 0);
-                const devs = [];
-                for (let i = 0; i < lines.length; i++) {
-                    const line = lines[i].trim();
-                    if (line.startsWith("Device")) {
-                        const parts = line.split(/\s+/);
-                        if (parts.length >= 3) {
-                            const addr = parts[1];
-                            const alias = parts.slice(2).join(" ");
-                            devs.push({ address: addr, alias: alias });
-                        }
-                    }
-                }
-                root.connectedDevices = devs;
-                root.numConnections = devs.length;
-                root.connected = devs.length > 0;
-            }
-        }
-    }
-    
+
     function togglePower(): void {
-        const cmd = powered ? "power off" : "power on";
-        toggleProc.command = ["bluetoothctl", cmd];
-        toggleProc.running = true;
-    }
-    
-    Process {
-        id: toggleProc
-        onExited: statusProc.running = true
+        if (adapter) {
+            adapter.enabled = !adapter.enabled;
+        }
     }
 }

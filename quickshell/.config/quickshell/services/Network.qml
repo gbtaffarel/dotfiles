@@ -11,38 +11,45 @@ Singleton {
     readonly property AccessPoint active: networks.find(n => n.active) ?? null
     property bool wifiEnabled: true
     readonly property bool scanning: rescanProc.running
-    
+
+    // Fast device state detected via nmcli dev (instant, no Wi-Fi scan delay)
+    property bool ethernetConnected: false
+    property string ethernetIfname: ""
+    property string ethernetConnection: ""
+    property bool wifiDeviceConnected: false
+    property string wifiConnection: ""
+    property string wifiIfname: "wlan0"
+
     // Convenience properties for Bar and Control Center
-    readonly property bool connected: active !== null
-    readonly property string ssid: active?.ssid ?? ""
+    readonly property bool connected: active !== null || wifiDeviceConnected || ethernetConnected
+    readonly property string ssid: active?.ssid || wifiConnection
     readonly property int signalStrength: active?.strength ?? 0
-    property string ifname: "wlan0"
-    
+    readonly property string ifname: ethernetConnected ? ethernetIfname : wifiIfname
+
     readonly property string networkType: {
-        if (connected) return "wifi";
+        if (ethernetConnected) return "ethernet";
+        if (active !== null || wifiDeviceConnected) return "wifi";
         return "disconnected";
     }
-    
+
     readonly property string icon: {
-        if (networkType === "wifi") return "";
         if (networkType === "ethernet") return "";
+        if (networkType === "wifi") return "";
         return "󰤭";
     }
-    
+
     readonly property string tooltipText: {
-        if (networkType === "wifi" && ssid) {
-            return ssid + " (" + signalStrength + "%) ";
-        }
         if (networkType === "ethernet") {
-            return (ifname || "Ethernet") + " ";
+            const label = ethernetConnection && ethernetConnection !== "--" ? ethernetConnection : (ethernetIfname || "Ethernet");
+            return label + " (" + (ethernetIfname || "eth") + ") ";
         }
-        return "󰖪";
+        if (networkType === "wifi" && ssid) {
+            return signalStrength > 0 ? (ssid + " (" + signalStrength + "%) ") : (ssid + " ");
+        }
+        return wifiEnabled ? "Desconectado 󰤭" : "Wi-Fi desativado 󰖪";
     }
-    
+
     property var savedNetworks: []
-    
-    // Consumer visibility control - set to false to pause polling when UI is hidden
-    property bool pollingActive: true
 
     function enableWifi(enabled: bool): void {
         const cmd = enabled ? "on" : "off";
@@ -58,35 +65,39 @@ Singleton {
         rescanProc.running = true;
     }
 
+    function refreshAll(): void {
+        deviceStatusProc.running = true;
+        getNetworks.running = true;
+        wifiStatusProc.running = true;
+    }
+
+    function refreshSavedNetworks(): void {
+        checkSavedProc.running = true;
+    }
+
     function connectToNetwork(ssid: string, password: string): void {
-        // Validate SSID to prevent command injection
         if (!ssid || ssid.trim().length === 0) {
-            console.error("❌ [Network] Invalid SSID: empty")
-            return
+            console.error("[Network] Invalid SSID: empty");
+            return;
         }
-        
-        // Check for dangerous characters that could be used for injection
-        const dangerousChars = [";", "`", "$", "|", "&", "\n", "\r", "\\"]
+        const dangerousChars = [";", "`", "$", "|", "&", "\n", "\r", "\\"];
         for (let i = 0; i < dangerousChars.length; i++) {
             if (ssid.includes(dangerousChars[i])) {
-                console.error("❌ [Network] Invalid SSID: contains dangerous character")
-                return
+                console.error("[Network] Invalid SSID: contains dangerous character");
+                return;
             }
         }
-        
-        console.log("🌐 [Network] Connecting to:", ssid, password.length > 0 ? "(with password)" : "(saved)")
-        
         if (password && password.length > 0) {
-            // Connect to new network with password
             connectProc.exec(["nmcli", "dev", "wifi", "connect", ssid, "password", password]);
         } else {
-            // Connect to saved network using connection name (which is usually the SSID)
             connectProc.exec(["nmcli", "connection", "up", "id", ssid]);
         }
     }
-    
+
     function isNetworkSaved(ssid: string): bool {
-        checkSavedProc.exec(["nmcli", "-g", "NAME", "connection", "show"]);
+        if (savedNetworks.length === 0) {
+            checkSavedProc.running = true;
+        }
         return savedNetworks.includes(ssid);
     }
 
@@ -100,23 +111,82 @@ Singleton {
         wifiStatusProc.running = true;
     }
 
+    // Debounce NetworkManager monitor events to avoid bursts of subprocesses
+    Timer {
+        id: refreshDebounce
+        interval: 400
+        repeat: false
+        onTriggered: root.refreshAll()
+    }
+
     Process {
         running: true
         command: ["nmcli", "m"]
         stdout: SplitParser {
-            onRead: getNetworks.running = true
+            onRead: refreshDebounce.restart()
+        }
+    }
+
+    // Check Ethernet + Wi-Fi device states
+    Process {
+        id: deviceStatusProc
+        running: true
+        command: ["nmcli", "-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "dev"]
+        environment: ({
+            LANG: "C.UTF-8",
+            LC_ALL: "C.UTF-8"
+        })
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let ethUp = false;
+                let ethDev = "";
+                let ethConn = "";
+                let wifiUp = false;
+                let wifiConn = "";
+                let wifiDev = root.wifiIfname;
+
+                const lines = text.trim().split("\n");
+                for (let i = 0; i < lines.length; i++) {
+                    const line = lines[i].trim();
+                    if (!line) continue;
+                    const parts = line.split(":");
+                    if (parts.length < 3) continue;
+                    const dev = parts[0];
+                    const type = parts[1];
+                    const state = parts[2];
+                    const conn = parts.slice(3).join(":");
+
+                    if (type === "ethernet" && state === "connected") {
+                        ethUp = true;
+                        ethDev = dev;
+                        ethConn = conn;
+                    } else if (type === "wifi") {
+                        wifiDev = dev;
+                        if (state === "connected") {
+                            wifiUp = true;
+                            wifiConn = conn;
+                        }
+                    }
+                }
+
+                root.ethernetConnected = ethUp;
+                root.ethernetIfname = ethDev;
+                root.ethernetConnection = ethConn;
+                root.wifiDeviceConnected = wifiUp;
+                root.wifiConnection = wifiConn;
+                root.wifiIfname = wifiDev;
+            }
         }
     }
 
     Process {
         id: wifiStatusProc
-
         running: true
         command: ["nmcli", "radio", "wifi"]
         environment: ({
-                LANG: "C.UTF-8",
-                LC_ALL: "C.UTF-8"
-            })
+            LANG: "C.UTF-8",
+            LC_ALL: "C.UTF-8"
+        })
         stdout: StdioCollector {
             onStreamFinished: {
                 root.wifiEnabled = text.trim() === "enabled";
@@ -126,88 +196,55 @@ Singleton {
 
     Process {
         id: enableWifiProc
-
-        onExited: {
-            root.getWifiStatus();
-            getNetworks.running = true;
-        }
+        onExited: root.refreshAll()
     }
 
     Process {
         id: rescanProc
-
         command: ["nmcli", "dev", "wifi", "list", "--rescan", "yes"]
-        onExited: {
-            getNetworks.running = true;
-        }
+        onExited: getNetworks.running = true
     }
 
     Process {
         id: connectProc
-
-        stdout: SplitParser {
-            onRead: data => {
-                console.log("🌐 [Network] Connection output:", data)
-                getNetworks.running = true
-            }
-        }
         stderr: StdioCollector {
             onStreamFinished: {
                 if (text.trim().length > 0) {
-                    console.warn("Network connection error:", text)
+                    console.warn("Network connection error:", text);
                 }
             }
         }
-        onExited: (code, status) => {
-            console.log("🌐 [Network] Connection exited with code:", code, "status:", status)
-            getNetworks.running = true
-        }
+        onExited: root.refreshAll()
     }
 
     Process {
         id: disconnectProc
-
-        stdout: SplitParser {
-            onRead: getNetworks.running = true
-        }
+        onExited: root.refreshAll()
     }
-    
+
+    // Loaded only on demand (no 10s polling spam)
     Process {
         id: checkSavedProc
-        
         command: ["nmcli", "-g", "NAME", "connection", "show"]
         environment: ({
-                LANG: "C.UTF-8",
-                LC_ALL: "C.UTF-8"
-            })
+            LANG: "C.UTF-8",
+            LC_ALL: "C.UTF-8"
+        })
         stdout: StdioCollector {
             onStreamFinished: {
                 root.savedNetworks = text.trim().split('\n').filter(n => n.length > 0);
-                console.log("🌐 Saved networks loaded:", root.savedNetworks.length, "networks");
             }
         }
-    }
-    
-    Component.onCompleted: {
-        checkSavedProc.running = true // Load saved networks on start
-    }
-    
-    Timer {
-        interval: 10000 // Update saved networks every 10 seconds
-        running: root.pollingActive  // Pause when no consumer is visible
-        repeat: true
-        onTriggered: checkSavedProc.running = true
     }
 
     Process {
         id: getNetworks
-
         running: true
         command: ["nmcli", "-g", "ACTIVE,SIGNAL,FREQ,SSID,BSSID,SECURITY", "d", "w"]
         environment: ({
-                LANG: "C.UTF-8",
-                LC_ALL: "C.UTF-8"
-            })
+            LANG: "C.UTF-8",
+            LC_ALL: "C.UTF-8"
+        })
         stdout: StdioCollector {
             onStreamFinished: {
                 const PLACEHOLDER = "STRINGWHICHHOPEFULLYWONTBEUSED";
@@ -226,28 +263,19 @@ Singleton {
                     };
                 }).filter(n => n.ssid && n.ssid.length > 0);
 
-                // Group networks by SSID and prioritize connected ones
                 const networkMap = new Map();
                 for (const network of allNetworks) {
                     const existing = networkMap.get(network.ssid);
                     if (!existing) {
                         networkMap.set(network.ssid, network);
-                    } else {
-                        // Prioritize active/connected networks
-                        if (network.active && !existing.active) {
-                            networkMap.set(network.ssid, network);
-                        } else if (!network.active && !existing.active) {
-                            // If both are inactive, keep the one with better signal
-                            if (network.strength > existing.strength) {
-                                networkMap.set(network.ssid, network);
-                            }
-                        }
-                        // If existing is active and new is not, keep existing
+                    } else if (network.active && !existing.active) {
+                        networkMap.set(network.ssid, network);
+                    } else if (!network.active && !existing.active && network.strength > existing.strength) {
+                        networkMap.set(network.ssid, network);
                     }
                 }
 
                 const networks = Array.from(networkMap.values());
-
                 const rNetworks = root.networks;
 
                 const destroyed = rNetworks.filter(rn => !networks.find(n => n.frequency === rn.frequency && n.ssid === rn.ssid && n.bssid === rn.bssid));
@@ -281,7 +309,6 @@ Singleton {
 
     Component {
         id: apComp
-
         AccessPoint {}
     }
 }

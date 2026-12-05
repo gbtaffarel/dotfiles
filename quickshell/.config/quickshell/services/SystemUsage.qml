@@ -6,360 +6,262 @@ import QtQuick
 
 Singleton {
     id: root
-    
-    // Consumer visibility control - set to false to pause polling when UI is hidden
+
+    // Core bar monitoring (CPU, Temp, Memory via in-process FileView)
     property bool active: true
-    
+    // Detailed monitoring (Disk, Network throughput, GPU, Top processes) — only enabled when a dashboard/CC requests it
+    property bool detailedMonitoring: false
+
     property real cpuPerc: 0
     readonly property int cpuPercentage: Math.round(cpuPerc * 100)
-    property int cpuTemperature: 45
-    
+    property int cpuTemperature: 0
+    property string tempSensorPath: ""
+    readonly property string cpuTooltip: "CPU: " + cpuPercentage + "%\nTemperatura: " + cpuTemperature + "°C"
+
     property real memUsed: 0
     property real memTotal: 1
     readonly property real memPerc: memTotal > 0 ? memUsed / memTotal : 0
     readonly property real memUsedGb: memUsed / (1024 * 1024 * 1024)
     readonly property real memTotalGb: memTotal > 0 ? memTotal / (1024 * 1024 * 1024) : 1
     readonly property int memPercentage: Math.round(memPerc * 100)
-    readonly property string memTooltip: memUsedGb.toFixed(1) + "G/" + memTotalGb.toFixed(1) + "G used"
-    
+    readonly property string memTooltip: memUsedGb.toFixed(1) + " GiB / " + memTotalGb.toFixed(1) + " GiB (" + memPercentage + "%)"
+
     property real diskUsed: 0
     property real diskTotal: 1
     readonly property real diskPerc: diskTotal > 0 ? diskUsed / diskTotal : 0
-    
-    // Network speed tracking
-    property real downloadSpeed: 0  // bytes per second
-    property real uploadSpeed: 0    // bytes per second
+
+    // Network speed tracking (only active when detailedMonitoring === true)
+    property real downloadSpeed: 0
+    property real uploadSpeed: 0
     property real lastRxBytes: 0
     property real lastTxBytes: 0
     property real lastNetTime: 0
-    property var networkHistory: []  // Array of {download, upload} for graphing
-    
-    // GPU monitoring
+    property var networkHistory: []
+
+    // GPU monitoring (only active when detailedMonitoring === true)
     property bool hasGpu: false
-    property string gpuType: "none"  // "nvidia", "amd", "intel", "none"
-    property real gpuUsage: 0        // percentage 0-100
-    property real gpuTemp: 0         // celsius
-    property real gpuMemUsed: 0      // MB
-    property real gpuMemTotal: 0     // MB
+    property string gpuType: "none"
+    property real gpuUsage: 0
+    property real gpuTemp: 0
+    property real gpuMemUsed: 0
+    property real gpuMemTotal: 0
     readonly property real gpuMemPerc: gpuMemTotal > 0 ? gpuMemUsed / gpuMemTotal : 0
-    
-    // Top processes
-    property var topProcesses: []    // [{name, cpu, pid}, ...]
-    
+
+    // Top processes (only active when detailedMonitoring === true)
+    property var topProcesses: []
+
     property real lastCpuIdle: 0
     property real lastCpuTotal: 0
-    
-    Component.onCompleted: {
-        detectGpu()
-        updateTimer.start()
-        updateCpu()
-        updateTemp()
-        updateMemory()
-        updateDisk()
-        updateNetwork()
-        updateTopProcesses()
-    }
-    
-    function detectGpu() {
-        gpuDetectProc.running = true
-    }
-    
-    function updateCpu() {
-        cpuProcess.running = true
+
+    function formatBytes(bytes) {
+        const gb = bytes / (1024 ** 3);
+        if (gb >= 1) return { value: gb, unit: "GB" };
+        const mb = bytes / (1024 ** 2);
+        if (mb >= 1) return { value: mb, unit: "MB" };
+        const kb = bytes / 1024;
+        return { value: kb, unit: "KB" };
     }
 
-    function updateTemp() {
-        tempProcess.running = true
-    }
-    
-    function updateMemory() {
-        memProcess.running = true
-    }
-    
-    function updateDisk() {
-        diskProcess.running = true
-    }
-    
-    function updateNetwork() {
-        networkProcess.running = true
-    }
-    
-    function updateGpu() {
-        if (!hasGpu) return
-        
-        if (gpuType === "nvidia") {
-            nvidiaGpuProc.running = true
-        } else if (gpuType === "amd") {
-            amdGpuProc.running = true
-        } else if (gpuType === "intel") {
-            intelGpuProc.running = true
+    // One-shot sensor path discovery (prefers Intel coretemp, then AMD k10temp/zenpower, then thermal_zone0)
+    Process {
+        id: discoverTempSensor
+        running: true
+        command: [
+            "/bin/sh", "-c",
+            "for h in /sys/class/hwmon/hwmon*; do " +
+            "  n=$(cat \"$h/name\" 2>/dev/null); " +
+            "  if [ \"$n\" = 'coretemp' ] || [ \"$n\" = 'k10temp' ] || [ \"$n\" = 'zenpower' ]; then " +
+            "    if [ -r \"$h/temp1_input\" ]; then echo \"$h/temp1_input\"; exit 0; fi; " +
+            "  fi; " +
+            "done; " +
+            "for t in /sys/class/thermal/thermal_zone*/temp; do " +
+            "  if [ -r \"$t\" ]; then echo \"$t\"; exit 0; fi; " +
+            "done"
+        ]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const p = text.trim();
+                if (p.length > 0) {
+                    root.tempSensorPath = p;
+                    tempFile.reload();
+                }
+            }
         }
     }
-    
-    function updateTopProcesses() {
-        topProcessesProc.running = true
-    }
-    
-    function formatBytes(bytes) {
-        const gb = bytes / (1024 ** 3)
-        if (gb >= 1) return { value: gb, unit: "GB" }
-        const mb = bytes / (1024 ** 2)
-        if (mb >= 1) return { value: mb, unit: "MB" }
-        const kb = bytes / 1024
-        return { value: kb, unit: "KB" }
-    }
-    
-    // CPU usage calculation
-    Process {
-        id: cpuProcess
-        command: ["/bin/sh", "-c", "cat /proc/stat | grep '^cpu '"]
-        running: false
-        
-        stdout: SplitParser {
-            onRead: data => {
-                const parts = data.trim().split(/\s+/)
-                if (parts.length >= 5) {
-                    const user = parseInt(parts[1])
-                    const nice = parseInt(parts[2])
-                    const system = parseInt(parts[3])
-                    const idle = parseInt(parts[4])
-                    const total = user + nice + system + idle
-                    
-                    if (lastCpuTotal > 0) {
-                        const totalDiff = total - lastCpuTotal
-                        const idleDiff = idle - lastCpuIdle
-                        if (totalDiff > 0) {
-                            cpuPerc = 1 - (idleDiff / totalDiff)
-                        }
+
+    // In-process /proc/stat reader (no /bin/sh fork)
+    FileView {
+        id: statFile
+        path: "/proc/stat"
+        onLoaded: {
+            const m = text().match(/^cpu\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)/);
+            if (m) {
+                const stats = m.slice(1).map(n => parseInt(n, 10));
+                const total = stats.reduce((a, b) => a + b, 0);
+                const idle = stats[3] + (stats[4] ?? 0);
+
+                if (root.lastCpuTotal > 0) {
+                    const totalDiff = total - root.lastCpuTotal;
+                    const idleDiff = idle - root.lastCpuIdle;
+                    if (totalDiff > 0) {
+                        root.cpuPerc = Math.max(0, Math.min(1, 1 - (idleDiff / totalDiff)));
                     }
-                    
-                    lastCpuIdle = idle
-                    lastCpuTotal = total
                 }
+                root.lastCpuTotal = total;
+                root.lastCpuIdle = idle;
             }
         }
     }
-    
-    // CPU Temperature (matches waybar hwmon/coretemp)
-    Process {
-        id: tempProcess
-        command: ["/bin/sh", "-c", "cat /sys/devices/platform/coretemp.0/hwmon/hwmon*/temp1_input 2>/dev/null || cat /sys/class/hwmon/hwmon*/temp1_input 2>/dev/null || cat /sys/class/thermal/thermal_zone*/temp 2>/dev/null || echo '45000'"]
-        running: false
-        stdout: SplitParser {
-            onRead: data => {
-                const val = parseInt(data.trim());
-                if (!isNaN(val) && val > 0) {
-                    root.cpuTemperature = val > 1000 ? Math.round(val / 1000) : val;
-                }
+
+    // In-process /proc/meminfo reader (no free fork)
+    FileView {
+        id: meminfoFile
+        path: "/proc/meminfo"
+        onLoaded: {
+            const data = text();
+            const totalMatch = data.match(/MemTotal:\s+(\d+)/);
+            const availMatch = data.match(/MemAvailable:\s+(\d+)/);
+            if (totalMatch && availMatch) {
+                const totalBytes = parseInt(totalMatch[1], 10) * 1024;
+                const availBytes = parseInt(availMatch[1], 10) * 1024;
+                root.memTotal = totalBytes > 0 ? totalBytes : 1;
+                root.memUsed = Math.max(0, totalBytes - availBytes);
             }
         }
     }
-    
-    // Memory usage
-    Process {
-        id: memProcess
-        command: ["/bin/sh", "-c", "free -b | grep Mem"]
-        running: false
-        
-        stdout: SplitParser {
-            onRead: data => {
-                const parts = data.trim().split(/\s+/)
-                if (parts.length >= 3) {
-                    memTotal = parseInt(parts[1])
-                    memUsed = parseInt(parts[2])
-                }
+
+    // In-process hwmon temperature reader
+    FileView {
+        id: tempFile
+        path: root.tempSensorPath
+        onLoaded: {
+            if (!root.tempSensorPath) return;
+            const val = parseInt(text().trim(), 10);
+            if (!isNaN(val) && val > 0) {
+                root.cpuTemperature = val > 1000 ? Math.round(val / 1000) : val;
             }
         }
     }
-    
-    // Disk usage
+
+    // Detailed monitoring (lazy — only triggered if detailedMonitoring is enabled)
+    onDetailedMonitoringChanged: {
+        if (detailedMonitoring && gpuType === "none") {
+            gpuDetectProc.running = true;
+        }
+    }
+
     Process {
         id: diskProcess
         command: ["/bin/sh", "-c", "df -B1 / | tail -1"]
-        running: false
-        
         stdout: SplitParser {
             onRead: data => {
-                const parts = data.trim().split(/\s+/)
+                const parts = data.trim().split(/\s+/);
                 if (parts.length >= 3) {
-                    diskTotal = parseInt(parts[1])
-                    diskUsed = parseInt(parts[2])
+                    root.diskTotal = parseInt(parts[1], 10) || 1;
+                    root.diskUsed = parseInt(parts[2], 10) || 0;
                 }
             }
         }
     }
-    
-    // Network speed monitoring (all interfaces combined)
-    Process {
-        id: networkProcess
-        command: ["/bin/sh", "-c", "cat /proc/net/dev | tail -n +3 | awk '{rx+=$2; tx+=$10} END {print rx\" \"tx}'"]
-        running: false
-        
-        stdout: SplitParser {
-            onRead: data => {
-                const parts = data.trim().split(/\s+/)
-                if (parts.length >= 2) {
-                    const rxBytes = parseInt(parts[0])
-                    const txBytes = parseInt(parts[1])
-                    const currentTime = Date.now() / 1000  // seconds
-                    
-                    if (lastNetTime > 0) {
-                        const timeDiff = currentTime - lastNetTime
-                        if (timeDiff > 0) {
-                            downloadSpeed = (rxBytes - lastRxBytes) / timeDiff
-                            uploadSpeed = (txBytes - lastTxBytes) / timeDiff
-                            
-                            // Add to history (keep last 30 points = 60 seconds)
-                            networkHistory.push({download: downloadSpeed, upload: uploadSpeed})
-                            if (networkHistory.length > 30) {
-                                networkHistory.shift()
-                            }
-                            networkHistoryChanged()
-                        }
-                    }
-                    
-                    lastRxBytes = rxBytes
-                    lastTxBytes = txBytes
-                    lastNetTime = currentTime
+
+    FileView {
+        id: netDevFile
+        path: "/proc/net/dev"
+        onLoaded: {
+            const lines = text().trim().split("\n").slice(2);
+            let rxBytes = 0;
+            let txBytes = 0;
+            for (let i = 0; i < lines.length; i++) {
+                const parts = lines[i].trim().split(/[\s:]+/);
+                if (parts.length >= 10 && parts[0] !== "lo") {
+                    rxBytes += parseInt(parts[1], 10) || 0;
+                    txBytes += parseInt(parts[9], 10) || 0;
                 }
             }
+            const now = Date.now() / 1000;
+            if (root.lastNetTime > 0) {
+                const dt = now - root.lastNetTime;
+                if (dt > 0) {
+                    root.downloadSpeed = Math.max(0, (rxBytes - root.lastRxBytes) / dt);
+                    root.uploadSpeed = Math.max(0, (txBytes - root.lastTxBytes) / dt);
+                    root.networkHistory.push({ download: root.downloadSpeed, upload: root.uploadSpeed });
+                    if (root.networkHistory.length > 30) root.networkHistory.shift();
+                    root.networkHistoryChanged();
+                }
+            }
+            root.lastRxBytes = rxBytes;
+            root.lastTxBytes = txBytes;
+            root.lastNetTime = now;
         }
     }
-    
-    // GPU Detection
+
     Process {
         id: gpuDetectProc
         command: ["/bin/sh", "-c", "if command -v nvidia-smi >/dev/null 2>&1; then echo 'nvidia'; elif command -v radeontop >/dev/null 2>&1; then echo 'amd'; elif [ -d /sys/class/drm/card0/device/drm/card0 ]; then echo 'intel'; else echo 'none'; fi"]
-        running: false
-        
         stdout: SplitParser {
             onRead: data => {
-                const type = data.trim()
-                gpuType = type
-                hasGpu = type !== "none"
-                console.log("🖥️ [SystemUsage] GPU detected:", type)
-                if (hasGpu) {
-                    updateGpu()
-                }
+                root.gpuType = data.trim();
+                root.hasGpu = root.gpuType !== "none";
             }
         }
     }
-    
-    // NVIDIA GPU monitoring
+
     Process {
         id: nvidiaGpuProc
-        command: ["/bin/sh", "-c", "nvidia-smi --query-gpu=utilization.gpu,temperature.gpu,memory.used,memory.total --format=csv,noheader,nounits"]
-        running: false
-        
+        command: ["nvidia-smi", "--query-gpu=utilization.gpu,temperature.gpu,memory.used,memory.total", "--format=csv,noheader,nounits"]
         stdout: SplitParser {
             onRead: data => {
-                const parts = data.trim().split(',').map(x => x.trim())
+                const parts = data.trim().split(",").map(x => x.trim());
                 if (parts.length >= 4) {
-                    gpuUsage = parseFloat(parts[0])
-                    gpuTemp = parseFloat(parts[1])
-                    gpuMemUsed = parseFloat(parts[2])
-                    gpuMemTotal = parseFloat(parts[3])
+                    root.gpuUsage = parseFloat(parts[0]) || 0;
+                    root.gpuTemp = parseFloat(parts[1]) || 0;
+                    root.gpuMemUsed = parseFloat(parts[2]) || 0;
+                    root.gpuMemTotal = parseFloat(parts[3]) || 0;
                 }
             }
         }
     }
-    
-    // AMD GPU monitoring (using radeontop)
-    Process {
-        id: amdGpuProc
-        command: ["/bin/sh", "-c", "radeontop -d - -l 1 2>/dev/null | grep -oP 'gpu \\K[0-9.]+' | head -1"]
-        running: false
-        
-        stdout: SplitParser {
-            onRead: data => {
-                gpuUsage = parseFloat(data.trim())
-                // AMD temp from hwmon
-                amdTempProc.running = true
-            }
-        }
-    }
-    
-    Process {
-        id: amdTempProc
-        command: ["/bin/sh", "-c", "cat /sys/class/hwmon/hwmon*/temp1_input 2>/dev/null | head -1"]
-        running: false
-        
-        stdout: SplitParser {
-            onRead: data => {
-                gpuTemp = parseInt(data.trim()) / 1000  // millidegrees to degrees
-            }
-        }
-    }
-    
-    // Intel GPU monitoring (basic via sysfs)
-    Process {
-        id: intelGpuProc
-        command: ["/bin/sh", "-c", "cat /sys/class/drm/card0/device/drm/card0/gt_cur_freq_mhz 2>/dev/null || echo '0'"]
-        running: false
-        
-        stdout: SplitParser {
-            onRead: data => {
-                // Intel doesn't expose usage easily, estimate from frequency
-                const freq = parseInt(data.trim())
-                gpuUsage = freq > 0 ? Math.min(100, freq / 15) : 0  // rough estimate
-            }
-        }
-    }
-    
-    // Top CPU-consuming processes
+
     Process {
         id: topProcessesProc
         command: ["/bin/sh", "-c", "ps aux --sort=-%cpu | head -6 | tail -5 | awk '{print $11\"|\"$3\"|\"$2}'"]
-        running: false
-        
-        stdout: SplitParser {
-            onRead: data => {
-                const lines = data.trim().split('\n').filter(l => l.length > 0)
-                topProcesses = lines.map(line => {
-                    const parts = line.split('|')
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const lines = text.trim().split("\n").filter(l => l.length > 0);
+                root.topProcesses = lines.map(line => {
+                    const parts = line.split("|");
                     return {
                         name: parts[0] || "Unknown",
                         cpu: parseFloat(parts[1]) || 0,
-                        pid: parseInt(parts[2]) || 0
-                    }
-                })
+                        pid: parseInt(parts[2], 10) || 0
+                    };
+                });
             }
         }
     }
-    
-    // Update timer - optimized with staggered updates
-    // Only runs when active (controlled by consumer visibility)
+
     Timer {
         id: updateTimer
-        interval: 2000  // Base interval
+        interval: 2500
         repeat: true
-        running: root.active  // Pause when no consumer is visible
-        triggeredOnStart: true  // Immediate first read
-        
+        running: root.active
+        triggeredOnStart: true
+
         property int tickCount: 0
-        
+
         onTriggered: {
-            tickCount++
-            
-            // Update CPU, Temp, Memory, Network every tick (2s)
-            updateCpu()
-            updateTemp()
-            updateMemory()
-            updateNetwork()
-            
-            // Update Disk less frequently (every 10s)
-            if (tickCount % 5 === 0) {
-                updateDisk()
+            tickCount++;
+            statFile.reload();
+            meminfoFile.reload();
+            if (root.tempSensorPath) {
+                tempFile.reload();
             }
-            
-            // Update GPU moderately (every 4s)
-            if (tickCount % 2 === 0) {
-                updateGpu()
-            }
-            
-            // Update top processes less frequently (every 6s)
-            if (tickCount % 3 === 0) {
-                updateTopProcesses()
+
+            if (root.detailedMonitoring) {
+                netDevFile.reload();
+                if (tickCount % 4 === 0) diskProcess.running = true;
+                if (tickCount % 2 === 0 && root.hasGpu && root.gpuType === "nvidia") nvidiaGpuProc.running = true;
+                if (tickCount % 3 === 0) topProcessesProc.running = true;
             }
         }
     }
