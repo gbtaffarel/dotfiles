@@ -36,6 +36,59 @@ Singleton {
     readonly property color surface: background
     readonly property color surfaceContainer: color8
     readonly property color onSurface: foreground
+
+    // Contrast-aware semantic tokens (updated deterministically in updateSemanticColors)
+    property color accent: "#c79a9c"
+    property color accentSoft: "#b890a0"
+    property color primaryText: "#ffffff"
+    property color pillText: "#ffffff"
+    property color surfaceElevated: "#f20a0a17"
+    property color surfaceVariant: "#1f1f30"
+    property color borderSubtle: "#24ffffff"
+    property color mutedText: "#adc1c1c5"
+    readonly property color warning: "#f5a97f"
+    readonly property color critical: "#e35149"
+
+    function luminance(c) {
+        if (!c) return 0;
+        const lin = v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+        return 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);
+    }
+
+    function contrastRatio(c1, c2) {
+        const l1 = luminance(c1);
+        const l2 = luminance(c2);
+        return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    }
+
+    function ensureReadable(fg, bg, minRatio) {
+        let cur = fg;
+        let tries = 0;
+        const bgDark = luminance(bg) < 0.5;
+        while (contrastRatio(cur, bg) < minRatio && tries < 12) {
+            cur = bgDark ? Qt.lighter(cur, 1.18) : Qt.darker(cur, 1.18);
+            tries++;
+        }
+        if (contrastRatio(cur, bg) < minRatio) {
+            return bgDark ? "#f5f5fa" : "#101014";
+        }
+        return cur;
+    }
+
+    function updateSemanticColors(): void {
+        root.accent = ensureReadable(root.color1, root.background, 4.5);
+        root.accentSoft = ensureReadable(root.color5, root.background, 4.0);
+        if (contrastRatio(root.color0, root.color1) >= 4.5) {
+            root.primaryText = root.color0;
+        } else {
+            root.primaryText = luminance(root.color1) > 0.35 ? "#101014" : "#f5f5fa";
+        }
+        root.pillText = luminance(root.color8) > 0.45 ? "#101014" : "#ffffff";
+        root.surfaceElevated = Qt.rgba(root.background.r, root.background.g, root.background.b, 0.95);
+        root.surfaceVariant = luminance(root.background) < 0.5 ? Qt.lighter(root.background, 1.65) : Qt.darker(root.background, 1.15);
+        root.borderSubtle = luminance(root.background) < 0.5 ? Qt.rgba(1.0, 1.0, 1.0, 0.14) : Qt.rgba(0.0, 0.0, 0.0, 0.16);
+        root.mutedText = Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, 0.68);
+    }
     
     function loadColors(text: string): void {
         if (!text || text.trim().length === 0) return;
@@ -64,7 +117,7 @@ Singleton {
                 if (data.colors.color14) root.color14 = data.colors.color14;
                 if (data.colors.color15) root.color15 = data.colors.color15;
             }
-            console.log("🎨 Pywal colors loaded successfully");
+            root.updateSemanticColors();
         } catch (e) {
             console.error("Failed to parse pywal colors:", e);
         }
@@ -80,6 +133,7 @@ Singleton {
     }
     
     Component.onCompleted: {
+        root.updateSemanticColors();
         if (pywalFile.text()) {
             root.loadColors(pywalFile.text());
         }
