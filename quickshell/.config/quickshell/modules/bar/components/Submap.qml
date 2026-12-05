@@ -1,10 +1,12 @@
 import QtQuick 6.10
 import Quickshell
+import "../../../config" as QsConfig
 import "../../../services" as QsServices
 
 Rectangle {
     id: root
     
+    readonly property var barConfig: QsConfig.Config.bar
     readonly property var hypr: QsServices.Hypr
     readonly property bool hasSubmap: hypr.currentSubmap !== ""
     
@@ -18,8 +20,8 @@ Rectangle {
         id: submapText
         anchors.centerIn: parent
         text: hypr.currentSubmap.toUpperCase()
-        font.family: "OpenMono Nerd"
-        font.pixelSize: 14
+        font.family: root.barConfig.fontFamily
+        font.pixelSize: root.barConfig.fontSize
         font.bold: true
         color: "black"
     }

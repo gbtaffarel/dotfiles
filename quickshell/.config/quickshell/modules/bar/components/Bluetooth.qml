@@ -1,34 +1,55 @@
 import QtQuick 6.10
+import QtQuick.Layouts 6.10
 import Quickshell
 import Quickshell.Io
+import "../../../config" as QsConfig
 import "../../../services" as QsServices
 
 Rectangle {
     id: root
-    
+
+    property var barWindow: null
+
+    readonly property var barConfig: QsConfig.Config.bar
     readonly property var pywal: QsServices.Pywal
     readonly property var bt: QsServices.Bluetooth
-    
-    implicitWidth: btText.implicitWidth + 16
-    implicitHeight: 28
-    radius: 8
+
+    implicitWidth: Math.max(28, btRow.implicitWidth + 16)
+    implicitHeight: barConfig.pillHeight
+    radius: barConfig.pillRadius
     color: pywal.color8
-    visible: bt.displayText !== ""
-    
+    visible: bt.powered
+
     Process {
         id: bluetuiProc
         command: ["kitty", "--title=bluetui", "-e", "bluetui"]
     }
-    
-    Text {
-        id: btText
+
+    RowLayout {
+        id: btRow
         anchors.centerIn: parent
-        text: bt.displayText
-        font.family: "OpenMono Nerd"
-        font.pixelSize: 15
-        color: "white"
+        spacing: 5
+
+        Text {
+            id: btIcon
+            text: ""
+            font.family: root.barConfig.iconFontFamily
+            font.pixelSize: root.barConfig.iconSize
+            color: pywal.pillText
+            Layout.alignment: Qt.AlignVCenter
+        }
+
+        Text {
+            id: btCount
+            visible: bt.connected && bt.numConnections > 0
+            text: bt.numConnections.toString()
+            font.family: root.barConfig.fontFamily
+            font.pixelSize: root.barConfig.fontSize
+            color: pywal.pillText
+            Layout.alignment: Qt.AlignVCenter
+        }
     }
-    
+
     MouseArea {
         id: mouseArea
         anchors.fill: parent
@@ -36,12 +57,11 @@ Rectangle {
         hoverEnabled: true
         onClicked: bluetuiProc.running = true
     }
-    
+
     StyledTooltip {
-        anchors.top: parent.bottom
-        anchors.topMargin: 8
-        anchors.horizontalCenter: parent.horizontalCenter
+        barWindow: root.barWindow
+        targetItem: root
+        shown: mouseArea.containsMouse
         text: bt.tooltipText
-        visible: mouseArea.containsMouse && text.length > 0
     }
 }
