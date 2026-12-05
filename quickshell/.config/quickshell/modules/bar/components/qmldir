@@ -4,7 +4,7 @@ Bluetooth 1.0 Bluetooth.qml
 Clock 1.0 Clock.qml
 ClockCalendar 1.0 ClockCalendar.qml
 CpuTemp 1.0 CpuTemp.qml
-MediaPlayer 1.0 MediaPlayer.qml
+MediaCenterPopup 1.0 MediaCenterPopup.qml
 Memory 1.0 Memory.qml
 Network 1.0 Network.qml
 StyledTooltip 1.0 StyledTooltip.qml
