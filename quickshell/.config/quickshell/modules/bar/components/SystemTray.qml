@@ -1,7 +1,7 @@
 import QtQuick 6.10
 import QtQuick.Layouts 6.10
 import Quickshell
-import Quickshell.Hyprland
+import Quickshell.Wayland
 import Quickshell.Services.SystemTray
 import Quickshell.Widgets
 import "../../../config" as QsConfig
@@ -36,6 +36,7 @@ Rectangle {
                 required property var modelData
 
                 property bool isMenuOpen: false
+                property bool suppressTooltip: false
                 property var menuStack: []
                 readonly property var currentMenuHandle: menuStack.length > 0 ? menuStack[menuStack.length - 1].handle : (modelData.hasMenu ? modelData.menu : null)
                 readonly property string currentMenuTitle: menuStack.length > 0 ? menuStack[menuStack.length - 1].title : (modelData.title || modelData.id || "Menu")
@@ -47,8 +48,19 @@ Rectangle {
                 Layout.preferredWidth: root.barConfig.iconSize
                 Layout.preferredHeight: root.barConfig.iconSize
 
+                Timer {
+                    id: closeMenuTimer
+                    interval: 80
+                    repeat: false
+                    onTriggered: {
+                        trayItem.isMenuOpen = false;
+                    }
+                }
+
                 onIsMenuOpenChanged: {
                     if (isMenuOpen) {
+                        closeMenuTimer.stop();
+                        suppressTooltip = true;
                         menuStack = [];
                         if (root.activeOpenItem && root.activeOpenItem !== trayItem) {
                             root.activeOpenItem.isMenuOpen = false;
@@ -58,12 +70,19 @@ Rectangle {
                             menuOpener.menu.opened();
                         }
                     } else {
+                        closeMenuTimer.stop();
+                        suppressTooltip = true;
+                        const closingMenu = menuOpener.menu;
                         menuStack = [];
                         if (root.activeOpenItem === trayItem) {
                             root.activeOpenItem = null;
                         }
-                        if (menuOpener.menu && typeof menuOpener.menu.closed === "function") {
-                            menuOpener.menu.closed();
+                        if (closingMenu && typeof closingMenu.closed === "function") {
+                            Qt.callLater(() => {
+                                if (!trayItem.isMenuOpen) {
+                                    closingMenu.closed();
+                                }
+                            });
                         }
                     }
                 }
@@ -86,7 +105,18 @@ Rectangle {
                     acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
                     hoverEnabled: true
 
+                    onEntered: {
+                        if (!trayItem.isMenuOpen && !root.activeOpenItem) {
+                            trayItem.suppressTooltip = false;
+                        }
+                    }
+
+                    onExited: {
+                        trayItem.suppressTooltip = false;
+                    }
+
                     onClicked: mouse => {
+                        trayItem.suppressTooltip = true;
                         if (mouse.button === Qt.LeftButton) {
                             if (trayItem.modelData.onlyMenu && trayItem.modelData.hasMenu) {
                                 trayItem.isMenuOpen = !trayItem.isMenuOpen;
@@ -115,55 +145,69 @@ Rectangle {
                 StyledTooltip {
                     barWindow: root.barWindow
                     targetItem: trayItem
-                    shown: iconMouse.containsMouse && !trayItem.isMenuOpen
+                    shown: iconMouse.containsMouse && !trayItem.isMenuOpen && !root.activeOpenItem && !trayItem.suppressTooltip
                     text: trayItem.modelData.tooltipTitle || trayItem.modelData.title || trayItem.modelData.id || ""
                 }
 
-                // Custom Pywal Dropdown Menu Window anchored to the icon
-                PopupWindow {
+                // Custom Pywal Dropdown Menu Window (LayerShell overlay for reliable hover/click on Hyprland)
+                PanelWindow {
                     id: menuPopup
+
+                    property real menuX: 8
+                    property real menuY: 40
+
+                    function updatePosition(): void {
+                        const win = trayItem.QsWindow.window ?? root.barWindow;
+                        const content = trayItem.QsWindow.contentItem ?? (win ? win.contentItem : null);
+                        if (!content) return;
+                        const pos = content.mapFromItem(
+                            trayItem,
+                            trayItem.width / 2 - menuCard.implicitWidth / 2,
+                            trayItem.height + 8
+                        );
+                        const screenW = menuPopup.width > 0 ? menuPopup.width : content.width;
+                        const maxX = Math.max(8, screenW - menuCard.implicitWidth - 8);
+                        menuPopup.menuX = Math.round(Math.max(8, Math.min(maxX, pos.x)));
+                        menuPopup.menuY = Math.round(pos.y);
+                    }
+
+                    screen: root.barWindow ? root.barWindow.screen : Quickshell.screens[0]
                     visible: trayItem.isMenuOpen && root.barWindow !== null && root.barWindow !== undefined && menuOpener.children && menuOpener.children.values.length > 0
 
-                    anchor {
-                        window: trayItem.QsWindow.window ?? root.barWindow
-                        edges: Edges.Top | Edges.Left
-                        gravity: Edges.Bottom | Edges.Right
-                        adjustment: PopupAdjustment.All
-                        onAnchoring: {
-                            const win = trayItem.QsWindow.window ?? root.barWindow;
-                            const content = trayItem.QsWindow.contentItem ?? (win ? win.contentItem : null);
-                            if (!content) return;
-                            const pos = content.mapFromItem(
-                                trayItem,
-                                trayItem.width / 2 - menuPopup.implicitWidth / 2,
-                                trayItem.height + 8
-                            );
-                            const maxX = Math.max(8, content.width - menuPopup.implicitWidth - 8);
-                            anchor.rect.x = Math.round(Math.max(8, Math.min(maxX, pos.x)));
-                            anchor.rect.y = Math.round(pos.y);
-                            anchor.rect.width = 1;
-                            anchor.rect.height = 1;
-                        }
+                    WlrLayershell.layer: WlrLayer.Overlay
+                    WlrLayershell.namespace: "quickshell-tray-menu"
+                    WlrLayershell.exclusionMode: ExclusionMode.Ignore
+                    WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+
+                    anchors {
+                        top: true
+                        bottom: true
+                        left: true
+                        right: true
                     }
 
                     color: "transparent"
-                    implicitWidth: menuCard.implicitWidth
-                    implicitHeight: menuCard.implicitHeight
 
                     onVisibleChanged: {
-                        if (!visible) {
-                            trayItem.isMenuOpen = false;
+                        if (visible) {
+                            updatePosition();
+                            menuFocusScope.forceActiveFocus();
                         }
                     }
 
-                    HyprlandFocusGrab {
-                        active: menuPopup.visible
-                        windows: root.barWindow ? [root.barWindow, menuPopup] : [menuPopup]
-                        onCleared: trayItem.isMenuOpen = false
+                    // Backdrop captures clicks outside the menu to dismiss it
+                    MouseArea {
+                        anchors.fill: parent
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+                        onClicked: trayItem.isMenuOpen = false
                     }
 
                     FocusScope {
-                        anchors.fill: parent
+                        id: menuFocusScope
+                        x: menuPopup.menuX
+                        y: menuPopup.menuY
+                        width: menuCard.implicitWidth
+                        height: menuCard.implicitHeight
                         focus: true
 
                         Keys.onEscapePressed: {
@@ -184,6 +228,16 @@ Rectangle {
                             color: pywal.surfaceElevated
                             border.width: 1
                             border.color: pywal.borderSubtle
+
+                            onImplicitWidthChanged: {
+                                if (menuPopup.visible) menuPopup.updatePosition();
+                            }
+
+                            // Consume clicks on the card background so they don't hit the backdrop
+                            MouseArea {
+                                anchors.fill: parent
+                                acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+                            }
 
                             ColumnLayout {
                                 id: menuCol
@@ -339,22 +393,23 @@ Rectangle {
                                                 cursorShape: entryItem.isEnabled ? Qt.PointingHandCursor : Qt.ArrowCursor
 
                                                 onClicked: {
-                                                    if (!entryItem.isEnabled || !entryItem.modelData) return;
+                                                    const entry = entryItem.modelData;
+                                                    if (!entryItem.isEnabled || !entry) return;
                                                     if (entryItem.hasSubmenu) {
                                                         const nextStack = trayItem.menuStack.slice();
                                                         nextStack.push({
-                                                            handle: entryItem.modelData,
+                                                            handle: entry,
                                                             title: entryItem.cleanText || "Submenu"
                                                         });
                                                         trayItem.menuStack = nextStack;
                                                         return;
                                                     }
-                                                    if (typeof entryItem.modelData.triggered === "function") {
-                                                        entryItem.modelData.triggered();
-                                                    } else if (typeof entryItem.modelData.sendTriggered === "function") {
-                                                        entryItem.modelData.sendTriggered();
+                                                    if (typeof entry.triggered === "function") {
+                                                        entry.triggered();
+                                                    } else if (typeof entry.sendTriggered === "function") {
+                                                        entry.sendTriggered();
                                                     }
-                                                    trayItem.isMenuOpen = false;
+                                                    closeMenuTimer.restart();
                                                 }
                                             }
                                         }
