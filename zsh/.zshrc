@@ -87,9 +87,9 @@ add-zsh-hook precmd _set_terminal_title
 
 # Aliases (espelhados do ~/.bashrc)
 alias ls='exa --icons --group-directories-first'
-alias ll='ls -l'
-alias la='ls -a'
-alias lla='ls -la'
+alias ll='ls -l --changed -s changed'
+alias la='ls -a --changed -s changed'
+alias lla='ls -la --changed -s changed'
 alias ..='cd ..'
 alias ...='cd ../..'
 alias ....='cd ../../..'
@@ -98,10 +98,11 @@ alias bye='shutdown -P now'
 alias py='venv/bin/python3.14'
 alias ir='linux-enable-ir-emitter run'
 alias obsidian-sync='/usr/bin/flock -w 1800 /tmp/rclone-bisync.lock /usr/sbin/rclone bisync --track-renames /home/gabriel/Documentos/ECP/ gdrive:ECP --exclude-from /home/gabriel/Documentos/ECP/.exclude.txt --log-file=/home/gabriel/rclone.log -v'
-alias search='yay -Ss | grep'
+alias search='yay -Ss'
 alias code='antigravity-ide'
 alias zat='zathura --fork'
 alias ff='fastfetch'
+alias ssh='kitten ssh'
 
 # agiliza a compilação com pandoc para PDF
 pdoc() {
