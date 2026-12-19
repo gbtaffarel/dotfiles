@@ -30,18 +30,22 @@ Item {
         text: time.format("hh:mm")
         font.family: root.barConfig.fontFamily
         font.pixelSize: root.barConfig.fontSize
-        color: (clockMouse.containsMouse || root.calendarOpen) ? pywal.accent : pywal.foreground
+        color: (clockHover.hovered || root.calendarOpen) ? pywal.accent : pywal.foreground
 
         Behavior on color {
             ColorAnimation { duration: 150 }
         }
     }
 
+    // HoverHandler stays reliable even when overlays/popups open underneath the cursor
+    HoverHandler {
+        id: clockHover
+    }
+
     MouseArea {
         id: clockMouse
         anchors.fill: parent
         cursorShape: Qt.PointingHandCursor
-        hoverEnabled: true
         acceptedButtons: Qt.LeftButton | Qt.RightButton
 
         onClicked: mouse => {
@@ -58,7 +62,7 @@ Item {
     StyledTooltip {
         barWindow: root.barWindow
         targetItem: root
-        shown: clockMouse.containsMouse && !root.calendarOpen && !root.suppressTooltip
+        shown: clockHover.hovered && !root.calendarOpen && !root.suppressTooltip
         text: {
             const raw = time.formatLocalized("dddd, d 'de' MMMM 'de' yyyy", Qt.locale("pt_BR"));
             return raw ? (raw.charAt(0).toUpperCase() + raw.slice(1)) : "";

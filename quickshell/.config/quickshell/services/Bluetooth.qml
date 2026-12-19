@@ -33,8 +33,13 @@ Singleton {
     readonly property int numConnections: connectedDevices.length
     readonly property bool connected: numConnections > 0
 
+    readonly property string icon: {
+        if (!powered) return "󰂲";
+        return "";
+    }
+
     readonly property string displayText: {
-        if (!powered) return "";
+        if (!powered) return "󰂲";
         if (connected && numConnections > 0) {
             return " " + numConnections;
         }
@@ -42,6 +47,9 @@ Singleton {
     }
 
     readonly property string tooltipText: {
+        if (!powered) {
+            return controllerAlias + "\nBluetooth desligado (clique direito para ligar)";
+        }
         let text = controllerAlias;
         if (connected && connectedDevices.length > 0) {
             text += "\n";
