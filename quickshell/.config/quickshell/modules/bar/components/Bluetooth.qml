@@ -18,7 +18,6 @@ Rectangle {
     implicitHeight: barConfig.pillHeight
     radius: barConfig.pillRadius
     color: pywal.color8
-    visible: bt.powered
 
     Process {
         id: bluetuiProc
@@ -32,16 +31,16 @@ Rectangle {
 
         Text {
             id: btIcon
-            text: ""
+            text: bt.icon
             font.family: root.barConfig.iconFontFamily
             font.pixelSize: root.barConfig.iconSize
-            color: pywal.pillText
+            color: bt.powered ? pywal.pillText : Qt.rgba(pywal.pillText.r, pywal.pillText.g, pywal.pillText.b, 0.55)
             Layout.alignment: Qt.AlignVCenter
         }
 
         Text {
             id: btCount
-            visible: bt.connected && bt.numConnections > 0
+            visible: bt.powered && bt.connected && bt.numConnections > 0
             text: bt.numConnections.toString()
             font.family: root.barConfig.fontFamily
             font.pixelSize: root.barConfig.fontSize
@@ -50,18 +49,28 @@ Rectangle {
         }
     }
 
+    HoverHandler {
+        id: btHover
+    }
+
     MouseArea {
         id: mouseArea
         anchors.fill: parent
         cursorShape: Qt.PointingHandCursor
-        hoverEnabled: true
-        onClicked: bluetuiProc.running = true
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onClicked: mouse => {
+            if (mouse.button === Qt.RightButton) {
+                bt.togglePower();
+            } else {
+                bluetuiProc.running = true;
+            }
+        }
     }
 
     StyledTooltip {
         barWindow: root.barWindow
         targetItem: root
-        shown: mouseArea.containsMouse
+        shown: btHover.hovered
         text: bt.tooltipText
     }
 }
