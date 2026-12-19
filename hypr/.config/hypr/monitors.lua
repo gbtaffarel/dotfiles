@@ -5,14 +5,15 @@ hl.monitor({
 	scale = "auto",
 })
 
--- -- Fallback para HDMI-A-1
--- hl.monitor({
--- 	output = "HDMI-A-1",
--- 	mode = "auto",
--- 	position = "0x0",
--- 	scale = "1.0",
--- 	-- mirror = "eDP-1",
--- })
+-- Regra para HDMI-A-1: tenta 1920x1080 (FHD) primeiro; se o monitor/projetor
+-- não suportar, o Hyprland faz fallback automático para "preferred".
+-- Fica antes da regra por desc: para que o monitor AOC de casa mantenha 144Hz.
+hl.monitor({
+	output = "HDMI-A-1",
+	mode = "1920x1080",
+	position = "auto",
+	scale = "1.0",
+})
 
 hl.monitor({
 	output = "eDP-1",

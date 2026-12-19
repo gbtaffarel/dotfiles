@@ -91,8 +91,8 @@ hl.bind(
 )
 hl.bind(
 	"XF86AudioMicMute",
-	hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"),
-	{ locked = true, repeating = true }
+	hl.dsp.exec_cmd("~/.config/hypr/scripts/toggle_mic_mute.sh"),
+	{ locked = true }
 )
 hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%+"), { locked = true, repeating = true })
 hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%-"), { locked = true, repeating = true })
@@ -108,3 +108,7 @@ hl.bind("XF86Calculator", hl.dsp.exec_cmd("qalculate-qt"))
 
 -- Power button (XF86PowerOff) - opens confirmation menu
 hl.bind("XF86PowerOff", hl.dsp.exec_cmd("~/.local/bin/power-confirm"))
+
+-- Lid switch: garante que a tela desligue ao baixar a tampa e religue ao abrir
+hl.bind("switch:on:Lid Switch", hl.dsp.exec_cmd("~/.config/hypr/scripts/lid_action.sh close"), { locked = true })
+hl.bind("switch:off:Lid Switch", hl.dsp.exec_cmd("~/.config/hypr/scripts/lid_action.sh open"), { locked = true })
