@@ -1,0 +1,33 @@
+{
+  "Header Guard": {
+    "prefix": "guard",
+    "body": [
+      "#ifndef ${1:HEADER_H}",
+      "#define ${1:HEADER_H}",
+      "",
+      "$0",
+      "",
+      "#endif // ${1:HEADER_H}"
+    ],
+    "description": "C/C++ header include guard"
+  },
+  "Main Function": {
+    "prefix": "main",
+    "body": [
+      "int main(int argc, char *argv[]) {",
+      "  $0",
+      "  return 0;",
+      "}"
+    ],
+    "description": "main(argc, argv)"
+  },
+  "For Loop": {
+    "prefix": "fori",
+    "body": [
+      "for (size_t ${1:i} = 0; ${1:i} < ${2:n}; ++${1:i}) {",
+      "  $0",
+      "}"
+    ],
+    "description": "for loop with size_t"
+  }
+}

@@ -46,6 +46,19 @@ return {
       { name = "PIO CompileDB", subcmd = { "run" }, extra = { "-t", "compiledb" } },
     }
 
+    local function find_pio_root()
+      local buf = vim.api.nvim_buf_get_name(0)
+      local start = (buf ~= "" and vim.fs.dirname(buf)) or vim.fn.getcwd()
+      local found = vim.fs.find("platformio.ini", { upward = true, path = start })[1]
+      if found then
+        return vim.fs.dirname(found)
+      end
+      if vim.fn.filereadable(vim.fn.getcwd() .. "/platformio.ini") == 1 then
+        return vim.fn.getcwd()
+      end
+      return nil
+    end
+
     -- Adiciona templates ao overseer
     for _, spec in ipairs(pio_specs) do
       overseer.register_template({
@@ -53,6 +66,7 @@ return {
         builder = function(params)
           return {
             cmd = pio_cmd(spec.subcmd, params.env, spec.extra),
+            cwd = find_pio_root(),
             components = vim.deepcopy(spec.components or { "default" }),
           }
         end,
@@ -66,7 +80,7 @@ return {
         },
         condition = {
           callback = function()
-            return vim.fn.filereadable(vim.fn.getcwd() .. "/platformio.ini") == 1
+            return find_pio_root() ~= nil
           end,
         },
       })

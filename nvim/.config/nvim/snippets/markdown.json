@@ -1,0 +1,32 @@
+{
+  "Obsidian Callout": {
+    "prefix": "callout",
+    "body": [
+      "> [!${1|note,tip,important,warning,caution|}] ${2:Título}",
+      "> $0"
+    ],
+    "description": "Obsidian callout block"
+  },
+  "Obsidian Frontmatter": {
+    "prefix": "fm",
+    "body": [
+      "---",
+      "tipo: ${1:nota}",
+      "tags:",
+      "  - ${2:ecp}",
+      "---",
+      "",
+      "$0"
+    ],
+    "description": "YAML frontmatter for Obsidian"
+  },
+  "Code Block": {
+    "prefix": "cb",
+    "body": [
+      "```${1:bash}",
+      "$0",
+      "```"
+    ],
+    "description": "Fenced code block"
+  }
+}
