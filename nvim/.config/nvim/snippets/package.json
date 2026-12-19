@@ -1,0 +1,29 @@
+{
+  "name": "custom-nvim-snippets",
+  "description": "Snippets customizados para HDL, C/C++, Markdown/Obsidian e LaTeX",
+  "version": "1.0.0",
+  "contributes": {
+    "snippets": [
+      {
+        "language": ["systemverilog", "verilog"],
+        "path": "./systemverilog.json"
+      },
+      {
+        "language": ["vhdl"],
+        "path": "./vhdl.json"
+      },
+      {
+        "language": ["c", "cpp"],
+        "path": "./c_cpp.json"
+      },
+      {
+        "language": ["markdown"],
+        "path": "./markdown.json"
+      },
+      {
+        "language": ["tex", "latex"],
+        "path": "./tex.json"
+      }
+    ]
+  }
+}

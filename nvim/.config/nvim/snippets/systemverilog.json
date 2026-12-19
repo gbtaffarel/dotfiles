@@ -1,0 +1,65 @@
+{
+  "Module": {
+    "prefix": "mod",
+    "body": [
+      "module ${1:${TM_FILENAME_BASE}} #(",
+      "  parameter int ${2:WIDTH} = ${3:8}",
+      ") (",
+      "  input  logic clk,",
+      "  input  logic rst_n,",
+      "  $0",
+      ");",
+      "",
+      "endmodule"
+    ],
+    "description": "SystemVerilog module with parameters and clock/reset"
+  },
+  "Always FF": {
+    "prefix": "aff",
+    "body": [
+      "always_ff @(posedge ${1:clk} or negedge ${2:rst_n}) begin",
+      "  if (!${2:rst_n}) begin",
+      "    $3",
+      "  end else begin",
+      "    $0",
+      "  end",
+      "end"
+    ],
+    "description": "Sequential always_ff block with async active-low reset"
+  },
+  "Always Comb": {
+    "prefix": "acomb",
+    "body": [
+      "always_comb begin",
+      "  $0",
+      "end"
+    ],
+    "description": "Combinational always_comb block"
+  },
+  "Testbench": {
+    "prefix": "tb",
+    "body": [
+      "`timescale 1ns/1ps",
+      "",
+      "module tb_${1:dut};",
+      "  logic clk = 0;",
+      "  logic rst_n = 0;",
+      "",
+      "  always #5 clk = ~clk;",
+      "",
+      "  ${1:dut} u_dut (",
+      "    .clk   (clk),",
+      "    .rst_n (rst_n)$0",
+      "  );",
+      "",
+      "  initial begin",
+      "    \\$dumpfile(\"${1:dut}.vcd\");",
+      "    \\$dumpvars(0, tb_${1:dut});",
+      "    #20 rst_n = 1;",
+      "    #200 \\$finish;",
+      "  end",
+      "endmodule"
+    ],
+    "description": "SystemVerilog testbench with clock, reset and VCD dump"
+  }
+}

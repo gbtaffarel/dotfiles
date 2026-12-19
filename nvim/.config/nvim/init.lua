@@ -2,7 +2,7 @@
 require("config.lazy")
 require("config.options")
 require("config.filetypes")
-require("config.keymaps")
+-- config.keymaps é carregado pelo LazyVim após lazyvim.config.keymaps (VeryLazy)
 --
 -- Força o fundo a ficar transparente
 local transparent_groups = {

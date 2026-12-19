@@ -321,3 +321,52 @@ end, { desc = "HDL: GHDL simulate (VHDL)" })
 map("n", "<leader>hf", function()
   vim.cmd("Format")
 end, { desc = "HDL: Format with Verible" })
+
+-- ============================================================
+-- Integração Neovim + Herdr (navegação unificada + painéis)
+-- ============================================================
+local function smart_move(vim_dir, herdr_dir)
+  local prev_win = vim.api.nvim_get_current_win()
+  vim.cmd("wincmd " .. vim_dir)
+  if vim.api.nvim_get_current_win() == prev_win and vim.env.HERDR_ENV == "1" then
+    vim.fn.jobstart({ "herdr", "pane", "focus", "--current", "--direction", herdr_dir }, { detach = true })
+  end
+end
+
+map("n", "<C-h>", function() smart_move("h", "left") end, { desc = "Navigate Left (Neovim/Herdr)" })
+map("n", "<C-j>", function() smart_move("j", "down") end, { desc = "Navigate Down (Neovim/Herdr)" })
+map("n", "<C-k>", function() smart_move("k", "up") end, { desc = "Navigate Up (Neovim/Herdr)" })
+map("n", "<C-l>", function() smart_move("l", "right") end, { desc = "Navigate Right (Neovim/Herdr)" })
+
+map("t", "<C-h>", function()
+  vim.cmd("stopinsert")
+  smart_move("h", "left")
+end, { desc = "Navigate Left from terminal (Neovim/Herdr)" })
+map("t", "<C-j>", function()
+  vim.cmd("stopinsert")
+  smart_move("j", "down")
+end, { desc = "Navigate Down from terminal (Neovim/Herdr)" })
+map("t", "<C-k>", function()
+  vim.cmd("stopinsert")
+  smart_move("k", "up")
+end, { desc = "Navigate Up from terminal (Neovim/Herdr)" })
+map("t", "<C-l>", function()
+  vim.cmd("stopinsert")
+  smart_move("l", "right")
+end, { desc = "Navigate Right from terminal (Neovim/Herdr)" })
+
+map("n", "<leader>t", function()
+  if vim.env.HERDR_ENV == "1" then
+    vim.fn.jobstart({ vim.fn.expand("~/.local/bin/herdr-nvim-panel"), "term", vim.fn.getcwd() }, { detach = true })
+  else
+    Snacks.terminal()
+  end
+end, { desc = "Toggle bottom terminal (Herdr)" })
+
+map("n", "<leader>a", function()
+  if vim.env.HERDR_ENV == "1" then
+    vim.fn.jobstart({ vim.fn.expand("~/.local/bin/herdr-nvim-panel"), "agy", vim.fn.getcwd() }, { detach = true })
+  else
+    Snacks.terminal("agy")
+  end
+end, { desc = "Toggle right agy agent (Herdr)" })
